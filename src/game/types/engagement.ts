@@ -1,4 +1,5 @@
 import type { GameDate } from "./date";
+import type { SocialSuggestion } from "./socialSuggestion";
 
 export interface MonthlyInteractionRecord {
     year: number;
@@ -19,4 +20,7 @@ export interface EngagementState {
     lastFanInteractionDate?: GameDate;
     monthlyInteractionHistory: MonthlyInteractionRecord[];
     periodKey: string;
+    socialSuggestionsShownThisMonth: number;
+    suggestionCountsByActivity: Record<string, number>;
+    pendingSocialSuggestion?: SocialSuggestion;
 }

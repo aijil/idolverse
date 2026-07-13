@@ -40,6 +40,11 @@ import {
     executeRelease as runRelease,
     startComebackProject,
 } from "./systems/projectSystem";
+import {
+    clearPublishedSocialSuggestion,
+    dismissSocialSuggestion as applyDismissSocialSuggestion,
+    openSocialSuggestion as applyOpenSocialSuggestion,
+} from "./systems/activitySocialSystem";
 
 interface GameContextType {
     state: GameState;
@@ -72,6 +77,8 @@ interface GameContextType {
     lastCareerEventMessage: string | null;
     executeActivity: (activity: Activity) => void;
     lastActivityResult: ActivityResult | null;
+    openSocialSuggestion: () => void;
+    dismissSocialSuggestion: () => void;
 }
 
 const GameContext = createContext<GameContextType | null>(null);
@@ -151,7 +158,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
             return;
         }
 
-        setState(execution.state);
+        setState(clearPublishedSocialSuggestion(execution.state));
     }
 
     function executeFanInteraction(interaction: FanInteraction, option: FanOption) {
@@ -227,6 +234,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setState(execution.state);
     }
 
+    function openSocialSuggestion() {
+        setState((currentState) => applyOpenSocialSuggestion(currentState));
+    }
+
+    function dismissSocialSuggestion() {
+        setState((currentState) => applyDismissSocialSuggestion(currentState));
+    }
+
     return (
         <GameContext.Provider
             value={{
@@ -259,6 +274,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
                 lastCareerEventMessage,
                 executeActivity,
                 lastActivityResult,
+                openSocialSuggestion,
+                dismissSocialSuggestion,
             }}
         >
             {children}

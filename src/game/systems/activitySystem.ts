@@ -10,6 +10,7 @@ import { applyGrowth } from "./growthSystem";
 import { updatePublicState } from "./reputationSystem";
 import { normalizeResourceState } from "./resourceSystem";
 import { advanceDays } from "./timeSystem";
+import { createActivitySocialSuggestion } from "./activitySocialSystem";
 
 export interface ActivityExecution {
     state: GameState;
@@ -149,14 +150,18 @@ export function executeActivity(
         formatChange("商业价值", state.resources.brandValue, nextResources.brandValue),
     ].filter((change): change is string => change !== null);
 
+    const socialSuggestion = createActivitySocialSuggestion(activity, advancedState);
+
     return {
-        state: advancedState,
+        state: socialSuggestion.state,
         result: {
             success: true,
             activityId: activity.id,
             title: `${activity.name}完成`,
             changes,
             feedback: `活动占用 ${activity.durationDays} 天。`,
+            socialSuggestion: socialSuggestion.suggestion,
+            socialSuggestionNotice: socialSuggestion.notice,
         },
     };
 }

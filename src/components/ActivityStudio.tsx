@@ -3,11 +3,22 @@ import { useGame } from "../game/GameContext";
 
 interface ActivityStudioProps {
     onBack: () => void;
+    onOpenSocialSuggestion: () => void;
 }
 
-function ActivityStudio({ onBack }: ActivityStudioProps) {
-    const { state, executeActivity, lastActivityResult } = useGame();
+function ActivityStudio({ onBack, onOpenSocialSuggestion }: ActivityStudioProps) {
+    const {
+        state,
+        executeActivity,
+        lastActivityResult,
+        openSocialSuggestion,
+        dismissSocialSuggestion,
+    } = useGame();
     const { date } = state.time;
+    const suggestion = state.engagement.pendingSocialSuggestion;
+    const showSuggestion = suggestion &&
+        (suggestion.status === "pending" || suggestion.status === "opened") &&
+        suggestion.sourceActivityId === lastActivityResult?.activityId;
 
     return (
         <section>
@@ -46,6 +57,29 @@ function ActivityStudio({ onBack }: ActivityStudioProps) {
                         <p key={change}>{change}</p>
                     ))}
                     <p>{lastActivityResult.feedback}</p>
+                    {lastActivityResult.socialSuggestionNotice && (
+                        <p>{lastActivityResult.socialSuggestionNotice}</p>
+                    )}
+                </section>
+            )}
+
+            {showSuggestion && (
+                <section aria-labelledby="activity-social-title">
+                    <h3 id="activity-social-title">{suggestion.title}</h3>
+                    <p>{suggestion.description}</p>
+                    {suggestion.warning && <p>{suggestion.warning}</p>}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            openSocialSuggestion();
+                            onOpenSocialSuggestion();
+                        }}
+                    >
+                        {suggestion.openLabel}
+                    </button>
+                    <button type="button" onClick={dismissSocialSuggestion}>
+                        {suggestion.declineLabel}
+                    </button>
                 </section>
             )}
         </section>

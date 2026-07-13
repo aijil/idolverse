@@ -32,6 +32,7 @@ function GameDashboard() {
     const [showFanTalk, setShowFanTalk] = useState(false);
     const [showComebackStudio, setShowComebackStudio] = useState(false);
     const [showActivityStudio, setShowActivityStudio] = useState(false);
+    const [socialReturnTarget, setSocialReturnTarget] = useState<"dashboard" | "activity">("dashboard");
     const { idol, fans, resources, time, world } = state;
     const activeComeback = state.projects.activeComeback;
     const comebackAvailability = canStartComeback(state);
@@ -43,11 +44,27 @@ function GameDashboard() {
     }
 
     if (showSocialStudio) {
-        return <SocialStudio onBack={() => setShowSocialStudio(false)} />;
+        return (
+            <SocialStudio
+                onBack={() => {
+                    setShowSocialStudio(false);
+                    if (socialReturnTarget === "activity") setShowActivityStudio(true);
+                }}
+            />
+        );
     }
 
     if (showActivityStudio) {
-        return <ActivityStudio onBack={() => setShowActivityStudio(false)} />;
+        return (
+            <ActivityStudio
+                onBack={() => setShowActivityStudio(false)}
+                onOpenSocialSuggestion={() => {
+                    setSocialReturnTarget("activity");
+                    setShowActivityStudio(false);
+                    setShowSocialStudio(true);
+                }}
+            />
+        );
     }
 
     if (showFanTalk) {
@@ -149,7 +166,10 @@ function GameDashboard() {
             <p>粉丝互动：{state.engagement.fanInteractionsThisMonth} 次</p>
             <button
                 type="button"
-                onClick={() => setShowSocialStudio(true)}
+                onClick={() => {
+                    setSocialReturnTarget("dashboard");
+                    setShowSocialStudio(true);
+                }}
                 disabled={promotionLocked}
             >
                 SNS营业

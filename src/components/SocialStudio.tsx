@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { socialActions } from "../game/data/socialActions";
 import { useGame } from "../game/GameContext";
 import { previewSocialAction } from "../game/systems/socialSystem";
@@ -13,8 +13,24 @@ function signed(value: number): string {
 }
 
 function SocialStudio({ onBack }: SocialStudioProps) {
-    const { state, executeSocialAction, lastSocialResult } = useGame();
-    const [selectedAction, setSelectedAction] = useState(socialActions[0]);
+    const {
+        state,
+        executeSocialAction,
+        lastSocialResult,
+        dismissSocialSuggestion,
+    } = useGame();
+    const suggestion = state.engagement.pendingSocialSuggestion;
+    const activeSuggestion = suggestion &&
+        (suggestion.status === "pending" || suggestion.status === "opened")
+        ? suggestion
+        : undefined;
+    const recommendedAction = socialActions.find(
+        (action) => action.id === activeSuggestion?.suggestedActionId,
+    ) ?? socialActions[0];
+    const [selectedAction, setSelectedAction] = useState(recommendedAction);
+    const [draftText, setDraftText] = useState(activeSuggestion?.draftOptions[0] ?? "");
+    const [submitted, setSubmitted] = useState(false);
+    const submittedRef = useRef(false);
     const preview = previewSocialAction(state, selectedAction);
     const publishedResult = lastSocialResult?.actionId === selectedAction.id
         ? lastSocialResult
@@ -30,12 +46,52 @@ function SocialStudio({ onBack }: SocialStudioProps) {
                 本月SNS营业：{state.engagement.socialPostsThisMonth} / {MAX_SOCIAL_POSTS_PER_MONTH}
             </p>
 
+            {activeSuggestion && (
+                <section>
+                    <h3>活动素材</h3>
+                    <p>素材来源：今日{activeSuggestion.sourceActivityName}</p>
+                    <p>推荐内容：{activeSuggestion.suggestedContentType}</p>
+                    <p>推荐语气：{activeSuggestion.suggestedTone}</p>
+                    {activeSuggestion.warning && <p>{activeSuggestion.warning}</p>}
+
+                    <h4>推荐文案</h4>
+                    {activeSuggestion.draftOptions.map((draft) => (
+                        <button
+                            type="button"
+                            key={draft}
+                            onClick={() => {
+                                setDraftText(draft);
+                                setSubmitted(false);
+                                submittedRef.current = false;
+                            }}
+                        >
+                            {draft}
+                        </button>
+                    ))}
+                    <label>
+                        发布文案
+                        <textarea
+                            value={draftText}
+                            onChange={(event) => {
+                                setDraftText(event.target.value);
+                                setSubmitted(false);
+                                submittedRef.current = false;
+                            }}
+                        />
+                    </label>
+                </section>
+            )}
+
             <h3>请选择营业方式</h3>
             {socialActions.map((action) => (
                 <button
                     type="button"
                     key={action.id}
-                    onClick={() => setSelectedAction(action)}
+                    onClick={() => {
+                        setSelectedAction(action);
+                        setSubmitted(false);
+                        submittedRef.current = false;
+                    }}
                 >
                     {action.name}
                 </button>
@@ -61,11 +117,28 @@ function SocialStudio({ onBack }: SocialStudioProps) {
 
             <button
                 type="button"
-                disabled={!preview.success}
-                onClick={() => executeSocialAction(selectedAction)}
+                disabled={!preview.success || submitted}
+                onClick={() => {
+                    if (submittedRef.current) return;
+                    submittedRef.current = true;
+                    executeSocialAction(selectedAction);
+                    setSubmitted(true);
+                }}
             >
-                发布
+                {submitted ? "已发布" : "发布"}
             </button>
+
+            {activeSuggestion && (
+                <button
+                    type="button"
+                    onClick={() => {
+                        dismissSocialSuggestion();
+                        onBack();
+                    }}
+                >
+                    放弃这次活动发布
+                </button>
+            )}
 
             {!preview.success && preview.feedback.map((message) => (
                 <p key={message}>{message}</p>

@@ -122,6 +122,12 @@ export function resetMonthlyEngagement(state: GameState): GameState {
             ...state.engagement,
             socialPostsThisMonth: 0,
             fanInteractionsThisMonth: 0,
+            socialSuggestionsShownThisMonth: 0,
+            suggestionCountsByActivity: {},
+            pendingSocialSuggestion:
+                state.engagement.pendingSocialSuggestion?.status === "dismissed"
+                    ? undefined
+                    : state.engagement.pendingSocialSuggestion,
             periodKey: getEngagementPeriodKey(state.time.date),
         },
     };

@@ -2,6 +2,7 @@ import type { FanState } from "./fan";
 import type { GrowthStat } from "./idol";
 import type { PublicState } from "./public";
 import type { ResourceState } from "./resource";
+import type { SocialSuggestion } from "./socialSuggestion";
 
 export type ActivityIdolEffectStat = GrowthStat;
 
@@ -30,4 +31,6 @@ export interface ActivityResult {
     title: string;
     changes: string[];
     feedback: string;
+    socialSuggestion?: SocialSuggestion;
+    socialSuggestionNotice?: string;
 }

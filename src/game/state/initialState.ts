@@ -83,6 +83,8 @@ export const initialGameState: GameState = {
         totalFanInteractions: 0,
         monthlyInteractionHistory: [],
         periodKey: "2026-01",
+        socialSuggestionsShownThisMonth: 0,
+        suggestionCountsByActivity: {},
     },
     events: {
         history: [],
