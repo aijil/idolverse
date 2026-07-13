@@ -18,9 +18,9 @@ export const SUPPORT_ABILITIES = [
 ] as const;
 
 export const DEFAULT_SUPPORT_POTENTIALS = {
-    stagePerformancePotential: 80,
-    creativityPotential: 80,
-    conceptExpressionPotential: 80,
+    stagePerformancePotential: 64,
+    creativityPotential: 64,
+    conceptExpressionPotential: 64,
 } as const;
 
 export const BEAUTY_CARE_RULES = {
