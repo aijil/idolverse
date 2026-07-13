@@ -1,6 +1,10 @@
 import type { FanInteraction, FanInteractionResult, FanOption } from "../types/fanInteraction";
 import type { GameState } from "../types/game";
 import { modifyStat } from "../utils/stat";
+import {
+    getFanInteractionRewardMultiplier,
+    recordFanInteraction,
+} from "./engagementSystem";
 
 export interface FanInteractionExecution {
     state: GameState;
@@ -34,31 +38,49 @@ export function executeFanInteraction(
     interaction: FanInteraction,
     option: FanOption,
 ): FanInteractionExecution {
+    if (state.events.pendingEvent || state.projects.activeComeback?.status === "promotion") {
+        return {
+            state,
+            result: {
+                success: false,
+                interactionId: interaction.id,
+                selectedText: option.text,
+                changes: [],
+                reaction: state.events.pendingEvent
+                    ? "请先处理当前突发事件。"
+                    : "打歌宣传期内暂时无法进行粉丝聊天。",
+                rewardMultiplier: 0,
+            },
+        };
+    }
+
+    const rewardMultiplier = getFanInteractionRewardMultiplier(state.engagement);
+    const scaled = (value: number) => value > 0 ? value * rewardMultiplier : value;
     const nextFans = {
         ...state.fans,
         coreSatisfaction: modifyStat(
             state.fans.coreSatisfaction,
-            option.effects.core,
+            scaled(option.effects.core),
         ),
         casualSatisfaction: modifyStat(
             state.fans.casualSatisfaction,
-            option.effects.casual,
+            scaled(option.effects.casual),
         ),
         talentSatisfaction: modifyStat(
             state.fans.talentSatisfaction,
-            option.effects.talent,
+            scaled(option.effects.talent),
         ),
         visualSatisfaction: modifyStat(
             state.fans.visualSatisfaction,
-            option.effects.visual,
+            scaled(option.effects.visual),
         ),
-        trust: modifyStat(state.fans.trust, option.effects.trust),
+        trust: modifyStat(state.fans.trust, scaled(option.effects.trust)),
     };
     const nextPublic = {
         ...state.public,
         publicReputation: modifyStat(
             state.public.publicReputation,
-            option.effects.reputation,
+            scaled(option.effects.reputation),
         ),
     };
     const changes = [
@@ -70,17 +92,23 @@ export function executeFanInteraction(
         formatChange("公众评价", state.public.publicReputation, nextPublic.publicReputation),
     ].filter((change): change is string => change !== null);
 
-    return {
-        state: {
+    const changedState: GameState = {
             ...state,
             fans: nextFans,
             public: nextPublic,
-        },
+        };
+
+    return {
+        state: recordFanInteraction(changedState),
         result: {
+            success: true,
             interactionId: interaction.id,
             selectedText: option.text,
             changes,
-            reaction: createReaction(option),
+            reaction: rewardMultiplier === 0
+                ? `${createReaction(option)} 本月频繁互动后，数值收益已进入递减阶段。`
+                : createReaction(option),
+            rewardMultiplier,
         },
     };
 }

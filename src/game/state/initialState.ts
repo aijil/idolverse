@@ -76,6 +76,14 @@ export const initialGameState: GameState = {
     projects: {
         comebackHistory: [],
     },
+    engagement: {
+        socialPostsThisMonth: 0,
+        totalSocialPosts: 0,
+        fanInteractionsThisMonth: 0,
+        totalFanInteractions: 0,
+        monthlyInteractionHistory: [],
+        periodKey: "2026-01",
+    },
     events: {
         history: [],
     },

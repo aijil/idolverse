@@ -137,6 +137,8 @@ function GameDashboard() {
             <hr />
 
             <h3>经营入口</h3>
+            <p>SNS：{state.engagement.socialPostsThisMonth} / 7</p>
+            <p>粉丝互动：{state.engagement.fanInteractionsThisMonth} 次</p>
             <button
                 type="button"
                 onClick={() => setShowSocialStudio(true)}
@@ -237,7 +239,11 @@ function GameDashboard() {
 
             <h3>关系互动</h3>
             <p>粉丝互动不会消耗本月行动。</p>
-            <button type="button" onClick={() => setShowFanTalk(true)}>
+            <button
+                type="button"
+                onClick={() => setShowFanTalk(true)}
+                disabled={promotionLocked}
+            >
                 粉丝互动
             </button>
 

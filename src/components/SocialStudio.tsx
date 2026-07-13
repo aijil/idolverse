@@ -2,6 +2,7 @@ import { useState } from "react";
 import { socialActions } from "../game/data/socialActions";
 import { useGame } from "../game/GameContext";
 import { previewSocialAction } from "../game/systems/socialSystem";
+import { MAX_SOCIAL_POSTS_PER_MONTH } from "../game/systems/engagementSystem";
 
 interface SocialStudioProps {
     onBack: () => void;
@@ -25,6 +26,9 @@ function SocialStudio({ onBack }: SocialStudioProps) {
 
             <h2>SNS Studio</h2>
             <p>当前人设：{state.idol.identity}</p>
+            <p>
+                本月SNS营业：{state.engagement.socialPostsThisMonth} / {MAX_SOCIAL_POSTS_PER_MONTH}
+            </p>
 
             <h3>请选择营业方式</h3>
             {socialActions.map((action) => (
@@ -63,7 +67,9 @@ function SocialStudio({ onBack }: SocialStudioProps) {
                 发布
             </button>
 
-            {!preview.success && <p>当前体力不足，请先返回并安排休息。</p>}
+            {!preview.success && preview.feedback.map((message) => (
+                <p key={message}>{message}</p>
+            ))}
 
             {publishedResult && (
                 <section aria-live="polite">

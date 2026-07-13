@@ -4,6 +4,10 @@ import type { MarketTrend } from "../types/world";
 import { clamp } from "../utils/clamp";
 import { modifyStat } from "../utils/stat";
 import { advanceActiveProjectOneDay } from "./projectProgressSystem";
+import {
+    resetMonthlyEngagement,
+    settleMonthlyEngagement,
+} from "./engagementSystem";
 
 const DAYS_PER_MONTH = 30;
 const MONTHS_PER_YEAR = 12;
@@ -21,8 +25,7 @@ export interface AdvanceTimeOptions {
 export type AdvanceMonthOptions = AdvanceTimeOptions;
 
 export function resetMonthlyCounters(state: GameState): GameState {
-    // Phase 8C 后续阶段将在这里重置 SNS、粉丝互动等月度计数。
-    return state;
+    return resetMonthlyEngagement(settleMonthlyEngagement(state));
 }
 
 export function refreshMarketTrends(
@@ -56,8 +59,10 @@ function applyMonthlyBoundary(
     random: () => number,
     options: AdvanceTimeOptions,
 ): GameState {
-    const monthlyReset = options.monthlyReset ?? resetMonthlyCounters;
-    const resetState = monthlyReset(state);
+    const engagementResetState = resetMonthlyCounters(state);
+    const resetState = options.monthlyReset
+        ? options.monthlyReset(engagementResetState)
+        : engagementResetState;
     const marketChanges = random() < MARKET_REFRESH_CHANCE;
     const entersNewYear = resetState.time.date.month === 1;
     const applyNaturalRecovery = options.applyNaturalRecovery ?? true;

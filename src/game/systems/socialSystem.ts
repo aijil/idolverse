@@ -1,6 +1,10 @@
 import type { GameState } from "../types/game";
 import type { SocialAction, SocialResult } from "../types/social";
 import { modifyStat } from "../utils/stat";
+import {
+    canPublishSocialPost,
+    recordSocialPost,
+} from "./engagementSystem";
 
 const MATCH_MULTIPLIER = 1.5;
 const CONFLICT_MULTIPLIER = 0.7;
@@ -27,6 +31,7 @@ export function previewSocialAction(
     state: GameState,
     action: SocialAction,
 ): SocialResult {
+    const availability = canPublishSocialPost(state);
     const identityMatched = action.suitableIdentity.includes(state.idol.identity);
     const multiplier = identityMatched ? MATCH_MULTIPLIER : CONFLICT_MULTIPLIER;
     const fanChanges = {
@@ -61,19 +66,24 @@ export function previewSocialAction(
         feedback.push("讨论度快速上升，同时需要留意争议继续扩散。 ");
     }
 
+    const hasEnergy = state.idol.energy >= action.cost.energy;
+    const success = availability.allowed && hasEnergy;
+
     return {
-        success: state.idol.energy >= action.cost.energy,
+        success,
         actionId: action.id,
-        title: state.idol.energy >= action.cost.energy
+        title: success
             ? `${action.name}预计反馈`
             : `${action.name}无法发布`,
         identityMatched,
         multiplier,
         fanChanges,
         publicChanges,
-        feedback: state.idol.energy >= action.cost.energy
-            ? feedback
-            : ["当前体力不足，请先安排休息。"],
+        feedback: !availability.allowed
+            ? [availability.reason]
+            : hasEnergy
+                ? feedback
+                : ["当前体力不足，请先安排休息。"],
     };
 }
 
@@ -87,8 +97,7 @@ export function executeSocialAction(
         return { state, result };
     }
 
-    return {
-        state: {
+    const changedState: GameState = {
             ...state,
             idol: {
                 ...state.idol,
@@ -132,7 +141,10 @@ export function executeSocialAction(
                     result.publicChanges.controversy,
                 ),
             },
-        },
+        };
+
+    return {
+        state: recordSocialPost(changedState),
         result: {
             ...result,
             title: `${action.name}发布完成`,

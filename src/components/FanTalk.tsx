@@ -22,6 +22,9 @@ function FanTalk({ onBack }: FanTalkProps) {
     const result = lastFanInteractionResult?.interactionId === interaction.id
         ? lastFanInteractionResult
         : null;
+    const interactionLocked =
+        Boolean(state.events.pendingEvent) ||
+        state.projects.activeComeback?.status === "promotion";
 
     return (
         <section>
@@ -29,6 +32,16 @@ function FanTalk({ onBack }: FanTalkProps) {
 
             <h2>Fan Talk</h2>
             <p>当前粉丝信任：{state.fans.trust}</p>
+            <p>本月互动：{state.engagement.fanInteractionsThisMonth} 次</p>
+            <p>累计互动：{state.engagement.totalFanInteractions} 次</p>
+            {state.engagement.lastFanInteractionDate && (
+                <p>
+                    最近互动：{state.engagement.lastFanInteractionDate.year}年
+                    {state.engagement.lastFanInteractionDate.month}月
+                    {state.engagement.lastFanInteractionDate.day}日
+                </p>
+            )}
+            {interactionLocked && <p>当前阶段暂时无法进行粉丝互动。</p>}
 
             <h3>{fanTypeLabels[interaction.fanType]}：</h3>
             <blockquote>“{interaction.question}”</blockquote>
@@ -39,12 +52,13 @@ function FanTalk({ onBack }: FanTalkProps) {
                     type="button"
                     key={option.text}
                     onClick={() => executeFanInteraction(interaction, option)}
+                    disabled={interactionLocked}
                 >
                     {option.text}
                 </button>
             ))}
 
-            {result && (
+            {result && result.success && (
                 <section aria-live="polite">
                     <h3>粉丝反馈</h3>
                     <p>“{result.reaction}”</p>

@@ -6,6 +6,7 @@ import type { TimeState } from "./time";
 import type { WorldState } from "./world";
 import type { EventState } from "./event";
 import type { ProjectState } from "./project";
+import type { EngagementState } from "./engagement";
 
 export interface GameState {
     idol: IdolState;
@@ -15,5 +16,6 @@ export interface GameState {
     world: WorldState;
     time: TimeState;
     projects: ProjectState;
+    engagement: EngagementState;
     events: EventState;
 }

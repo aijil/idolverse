@@ -18,8 +18,10 @@ export interface FanInteraction {
 }
 
 export interface FanInteractionResult {
+    success: boolean;
     interactionId: string;
     selectedText: string;
     changes: string[];
     reaction: string;
+    rewardMultiplier: number;
 }

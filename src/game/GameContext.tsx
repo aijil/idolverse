@@ -139,8 +139,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
 
     function executeSocialAction(action: SocialAction) {
-        if (state.events.pendingEvent) return;
-        if (state.projects.activeComeback?.status === "promotion") return;
         const execution = runSocialAction(state, action);
         setLastSocialResult(execution.result);
 
@@ -148,14 +146,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
             return;
         }
 
-        const advancedState = advanceMonth(execution.state, Math.random, {
-            applyNaturalRecovery: false,
-        });
-        setState(checkMonthlyEvent(advancedState).state);
+        setState(execution.state);
     }
 
     function executeFanInteraction(interaction: FanInteraction, option: FanOption) {
-        if (state.events.pendingEvent) return;
         const execution = runFanInteraction(state, interaction, option);
         setState(execution.state);
         setLastFanInteractionResult(execution.result);

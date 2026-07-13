@@ -19,23 +19,4 @@ export const actions: GameAction[] = [
             idol: { energy: 20, stress: -15 },
         },
     },
-    {
-        id: "sns",
-        name: "SNS营业",
-        description: "维持粉丝关系，提高曝光",
-        duration: 1,
-        effects: {
-            fans: { casualFans: 1000, coreSatisfaction: 3 },
-            public: { mediaAttention: 5 },
-        },
-    },
-    {
-        id: "comeback",
-        name: "回归准备",
-        description: "制作新作品，提高下一次回归质量",
-        duration: 1,
-        effects: {
-            resources: { productionQuality: 5 },
-        },
-    },
 ];
