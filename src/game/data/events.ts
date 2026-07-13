@@ -11,10 +11,40 @@ export const events: GameEvent[] = [
         probability: 0.1,
         cooldown: 3,
         repeatable: true,
-        interaction: "passive",
-        effects: {
-            public: { controversy: 20, publicReputation: -10, mediaAttention: 10 },
-        },
+        interaction: "choice",
+        effects: {},
+        choices: [
+            {
+                id: "explain",
+                text: "公开解释并真诚道歉",
+                effects: {
+                    fans: { trust: 5 },
+                    public: { publicReputation: 5, controversy: -5, mediaAttention: 5 },
+                },
+                feedback: "清晰回应缓和了争议，核心粉也认可你的坦诚。",
+                impact: "公开回应争议，信任与公众评价提升",
+            },
+            {
+                id: "silent",
+                text: "暂时保持沉默",
+                effects: {
+                    idol: { stress: 5 },
+                    public: { controversy: 10, mediaAttention: 5 },
+                },
+                feedback: "缺少回应让讨论继续发酵，团队承受了更多压力。",
+                impact: "保持沉默，争议与压力继续上升",
+            },
+            {
+                id: "redirect",
+                text: "用新内容转移话题",
+                effects: {
+                    fans: { casualFans: 1000, trust: -5 },
+                    public: { controversy: -5, mediaAttention: 8 },
+                },
+                feedback: "新内容吸引了路人，但部分老粉认为你在回避问题。",
+                impact: "转移话题获得路人关注，但粉丝信任下降",
+            },
+        ],
         impact: "争议上升，公众评价下降",
     },
     {
@@ -27,11 +57,41 @@ export const events: GameEvent[] = [
         probability: 0.15,
         cooldown: 6,
         repeatable: true,
-        interaction: "passive",
-        effects: {
-            resources: { money: 30000, brandValue: 8, companySupport: 3 },
-            public: { mediaAttention: 5 },
-        },
+        interaction: "choice",
+        effects: {},
+        choices: [
+            {
+                id: "accept",
+                text: "接受合作并积极宣传",
+                effects: {
+                    idol: { energy: -5, stress: 5 },
+                    resources: { money: 30000, brandValue: 8, companySupport: 3 },
+                    public: { mediaAttention: 5 },
+                },
+                feedback: "合作顺利落地，商业价值和公司支持同步提升。",
+                impact: "接受品牌合作，获得收入与商业价值",
+            },
+            {
+                id: "negotiate",
+                text: "争取更高创作话语权",
+                effects: {
+                    resources: { money: 20000, brandValue: 10, companySupport: 5 },
+                    fans: { trust: 3 },
+                },
+                feedback: "你保留了个人表达，也让粉丝更认可这次合作。",
+                impact: "争取话语权，品牌价值与粉丝信任提升",
+            },
+            {
+                id: "decline",
+                text: "婉拒合作，维持当前定位",
+                effects: {
+                    resources: { brandValue: -2 },
+                    fans: { coreSatisfaction: 3, trust: 2 },
+                },
+                feedback: "虽然失去短期收入，核心粉认可你对定位的坚持。",
+                impact: "放弃短期商业机会，维护核心粉关系",
+            },
+        ],
         impact: "获得品牌收入，商业价值提升",
     },
     {

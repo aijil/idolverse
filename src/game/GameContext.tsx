@@ -27,7 +27,11 @@ import type {
 import { planComeback as createComebackPlan } from "./systems/comebackSystem";
 import type { ComebackResult } from "./types/comeback";
 import { releaseComeback as calculateRelease } from "./systems/releaseSystem";
-import { checkMonthlyEvent, checkReleaseEvents } from "./systems/eventSystem";
+import {
+    checkMonthlyEvent,
+    checkReleaseEvents,
+    resolveEventChoice as applyEventChoice,
+} from "./systems/eventSystem";
 
 interface GameContextType {
     state: GameState;
@@ -50,6 +54,7 @@ interface GameContextType {
     lastComebackPlan: ComebackPlanEvaluation | null;
     releaseComeback: () => void;
     lastReleaseResult: ComebackResult | null;
+    resolveEventChoice: (eventId: string, choiceId: string) => void;
 }
 
 const GameContext = createContext<GameContextType | null>(null);
@@ -95,6 +100,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         updateSlice("time", nextTime);
 
     function executeAction(action: GameAction) {
+        if (state.events.pendingEvent) return;
         const execution = executeActionWithResult(state, action);
         setLastActionResult(execution.result);
 
@@ -117,6 +123,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
 
     function executeSocialAction(action: SocialAction) {
+        if (state.events.pendingEvent) return;
         const execution = runSocialAction(state, action);
         setLastSocialResult(execution.result);
 
@@ -131,12 +138,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
 
     function executeFanInteraction(interaction: FanInteraction, option: FanOption) {
+        if (state.events.pendingEvent) return;
         const execution = runFanInteraction(state, interaction, option);
         setState(execution.state);
         setLastFanInteractionResult(execution.result);
     }
 
     function planComeback(selection: ComebackPlanSelection) {
+        if (state.events.pendingEvent) return;
         const planning = createComebackPlan(state, selection);
         setLastComebackPlan(planning.evaluation);
         const advancedState = advanceMonth(planning.state, Math.random, {
@@ -146,6 +155,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
 
     function releaseComeback() {
+        if (state.events.pendingEvent) return;
         if (state.comeback.status !== "planning") {
             return;
         }
@@ -158,6 +168,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
             applyNaturalRecovery: false,
         });
         setState(checkMonthlyEvent(advancedState).state);
+    }
+
+    function resolveEventChoice(eventId: string, choiceId: string) {
+        const resolution = applyEventChoice(state, eventId, choiceId);
+        setState(resolution.state);
     }
 
     return (
@@ -182,6 +197,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
                 lastComebackPlan,
                 releaseComeback,
                 lastReleaseResult,
+                resolveEventChoice,
             }}
         >
             {children}

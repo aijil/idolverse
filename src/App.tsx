@@ -7,7 +7,7 @@ import GameDashboard from "./components/GameDashboard";
 
 function App(){
 
-const { idol } = useGame();
+const { idol, state } = useGame();
 
 return (
 
@@ -16,6 +16,8 @@ return (
 <h1>IDOLVERSE</h1>
 
 <GameDashboard/>
+
+{!state.events.pendingEvent && <>
 
 <hr/>
 
@@ -36,6 +38,8 @@ return (
 <hr/>
 
 <ComebackStudio/>
+
+</>}
 
 </div>
 

@@ -4,6 +4,7 @@ import { useGame } from "../game/GameContext";
 import SocialStudio from "./SocialStudio";
 import FanTalk from "./FanTalk";
 import ComebackStudio from "./ComebackStudio";
+import EventCenter from "./EventCenter";
 
 function GameDashboard() {
     const { state, executeAction, lastActionResult } = useGame();
@@ -11,6 +12,10 @@ function GameDashboard() {
     const [showFanTalk, setShowFanTalk] = useState(false);
     const [showComebackStudio, setShowComebackStudio] = useState(false);
     const { idol, fans, resources, time, world } = state;
+
+    if (state.events.pendingEvent) {
+        return <EventCenter />;
+    }
 
     if (showSocialStudio) {
         return <SocialStudio onBack={() => setShowSocialStudio(false)} />;
@@ -67,6 +72,8 @@ function GameDashboard() {
                     <article key={`${event.eventId}-${event.year}-${event.month}`}>
                         <strong>{event.year}年{event.month}月 · {event.title}</strong>
                         <p>{event.impact}</p>
+                        {event.choiceText && <p>你的选择：{event.choiceText}</p>}
+                        {event.feedback && <p>结果：{event.feedback}</p>}
                     </article>
                 ))
             )}

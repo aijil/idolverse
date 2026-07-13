@@ -1,14 +1,5 @@
 import type { ComebackResult } from "./comeback";
-import type { FanState } from "./fan";
-import type { IdolState } from "./idol";
-import type { PublicState } from "./public";
-import type { ResourceState } from "./resource";
-
-type NumericKey<State> = {
-    [Key in keyof State]: State[Key] extends number ? Key : never;
-}[keyof State];
-
-type NumericEffects<State> = Partial<Record<NumericKey<State>, number>>;
+import type { EventChoice, EventEffects } from "./eventChoice";
 
 export interface EventCondition {
     minReputation?: number;
@@ -32,12 +23,8 @@ export interface GameEvent {
     cooldown: number;
     repeatable: boolean;
     interaction: "passive" | "choice";
-    effects: {
-        idol?: NumericEffects<IdolState>;
-        fans?: NumericEffects<FanState>;
-        public?: NumericEffects<PublicState>;
-        resources?: NumericEffects<ResourceState>;
-    };
+    effects: EventEffects;
+    choices?: EventChoice[];
     impact: string;
 }
 
@@ -47,8 +34,20 @@ export interface EventHistoryEntry {
     year: number;
     month: number;
     impact: string;
+    choiceId?: string;
+    choiceText?: string;
+    feedback?: string;
+}
+
+export interface PendingEvent {
+    eventId: string;
+    triggeredAt: {
+        year: number;
+        month: number;
+    };
 }
 
 export interface EventState {
     history: EventHistoryEntry[];
+    pendingEvent?: PendingEvent;
 }

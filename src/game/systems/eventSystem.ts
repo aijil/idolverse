@@ -1,5 +1,6 @@
 import { events } from "../data/events";
 import type { EventHistoryEntry, GameEvent } from "../types/event";
+import type { EventChoice, EventEffects } from "../types/eventChoice";
 import type { GameState } from "../types/game";
 import { clamp } from "../utils/clamp";
 import { modifyStat } from "../utils/stat";
@@ -12,6 +13,12 @@ const MAX_RELEASE_EVENTS = 2;
 export interface EventCheckResult {
     state: GameState;
     triggeredEvents: GameEvent[];
+}
+
+export interface EventChoiceResult {
+    state: GameState;
+    event: GameEvent;
+    choice: EventChoice;
 }
 
 function monthIndex(year: number, month: number): number {
@@ -50,15 +57,10 @@ function meetsConditions(state: GameState, event: GameEvent): boolean {
 function isOffCooldown(state: GameState, event: GameEvent): boolean {
     const occurrences = state.events.history.filter((entry) => entry.eventId === event.id);
 
-    if (!event.repeatable && occurrences.length > 0) {
-        return false;
-    }
+    if (!event.repeatable && occurrences.length > 0) return false;
 
     const latest = occurrences.at(-1);
-
-    if (!latest) {
-        return true;
-    }
+    if (!latest) return true;
 
     const elapsedMonths =
         monthIndex(state.time.currentYear, state.time.currentMonth) -
@@ -107,29 +109,22 @@ function applyNumberChanges<State extends object>(
     return updated;
 }
 
-function applyEvent(state: GameState, event: GameEvent): GameState {
+function applyEffects(state: GameState, effects: EventEffects): GameState {
     const rawFans = applyNumberChanges(
         state.fans,
-        event.effects.fans,
+        effects.fans,
         Number.MAX_SAFE_INTEGER,
     );
-    const rawPublic = applyNumberChanges(state.public, event.effects.public, 100);
+    const rawPublic = applyNumberChanges(state.public, effects.public, 100);
     const rawResources = applyNumberChanges(
         state.resources,
-        event.effects.resources,
+        effects.resources,
         Number.MAX_SAFE_INTEGER,
     );
-    const historyEntry: EventHistoryEntry = {
-        eventId: event.id,
-        title: event.title,
-        year: state.time.currentYear,
-        month: state.time.currentMonth,
-        impact: event.impact,
-    };
 
     return {
         ...state,
-        idol: applyNumberChanges(state.idol, event.effects.idol, 100),
+        idol: applyNumberChanges(state.idol, effects.idol, 100),
         fans: updateFanState(state.fans, rawFans),
         public: updatePublicState(state.public, rawPublic),
         resources: {
@@ -139,20 +134,98 @@ function applyEvent(state: GameState, event: GameEvent): GameState {
             companySupport: clamp(rawResources.companySupport, 0, 100),
             brandValue: clamp(rawResources.brandValue, 0, 100),
         },
+    };
+}
+
+function completePassiveEvent(state: GameState, event: GameEvent): GameState {
+    const changedState = applyEffects(state, event.effects);
+    const historyEntry: EventHistoryEntry = {
+        eventId: event.id,
+        title: event.title,
+        year: state.time.currentYear,
+        month: state.time.currentMonth,
+        impact: event.impact,
+    };
+
+    return {
+        ...changedState,
         events: {
             history: [...state.events.history, historyEntry],
         },
     };
 }
 
+function triggerEvent(state: GameState, event: GameEvent): GameState {
+    if (event.interaction === "choice") {
+        return {
+            ...state,
+            events: {
+                ...state.events,
+                pendingEvent: {
+                    eventId: event.id,
+                    triggeredAt: {
+                        year: state.time.currentYear,
+                        month: state.time.currentMonth,
+                    },
+                },
+            },
+        };
+    }
+
+    return completePassiveEvent(state, event);
+}
+
 function eligibleEvents(state: GameState, scope: GameEvent["scope"]): GameEvent[] {
+    if (state.events.pendingEvent) return [];
+
     return events.filter(
         (event) =>
             event.scope === scope &&
-            event.interaction === "passive" &&
             meetsConditions(state, event) &&
             isOffCooldown(state, event),
     );
+}
+
+export function getPendingEvent(state: GameState): GameEvent | null {
+    const pending = state.events.pendingEvent;
+    return pending ? events.find((event) => event.id === pending.eventId) ?? null : null;
+}
+
+export function resolveEventChoice(
+    state: GameState,
+    eventId: string,
+    choiceId: string,
+): EventChoiceResult {
+    const pending = state.events.pendingEvent;
+    const event = events.find((item) => item.id === eventId);
+    const choice = event?.choices?.find((item) => item.id === choiceId);
+
+    if (!pending || pending.eventId !== eventId || !event || !choice) {
+        throw new Error("待处理事件或选项无效");
+    }
+
+    const changedState = applyEffects(state, choice.effects);
+    const historyEntry: EventHistoryEntry = {
+        eventId: event.id,
+        title: event.title,
+        year: pending.triggeredAt.year,
+        month: pending.triggeredAt.month,
+        impact: choice.impact,
+        choiceId: choice.id,
+        choiceText: choice.text,
+        feedback: choice.feedback,
+    };
+
+    return {
+        state: {
+            ...changedState,
+            events: {
+                history: [...state.events.history, historyEntry],
+            },
+        },
+        event,
+        choice,
+    };
 }
 
 export function checkMonthlyEvent(
@@ -181,7 +254,7 @@ export function checkMonthlyEvent(
     }
 
     return {
-        state: applyEvent(state, selected),
+        state: triggerEvent(state, selected),
         triggeredEvents: [selected],
     };
 }
@@ -193,10 +266,14 @@ export function checkReleaseEvents(
     const triggered = eligibleEvents(state, "release")
         .filter((event) => random() < calculateEventProbability(state, event))
         .slice(0, MAX_RELEASE_EVENTS);
-    const nextState = triggered.reduce(
-        (currentState, event) => applyEvent(currentState, event),
-        state,
-    );
+    let nextState = state;
+    const appliedEvents: GameEvent[] = [];
 
-    return { state: nextState, triggeredEvents: triggered };
+    for (const event of triggered) {
+        if (event.interaction === "choice" && nextState.events.pendingEvent) continue;
+        nextState = triggerEvent(nextState, event);
+        appliedEvents.push(event);
+    }
+
+    return { state: nextState, triggeredEvents: appliedEvents };
 }
