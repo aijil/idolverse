@@ -1,0 +1,17 @@
+import type { FanState } from "./fan";
+import type { IdolState } from "./idol";
+import type { PublicState } from "./public";
+import type { ResourceState } from "./resource";
+import type { TimeState } from "./time";
+import type { WorldState } from "./world";
+import type { ComebackState } from "./comeback";
+
+export interface GameState {
+    idol: IdolState;
+    fans: FanState;
+    public: PublicState;
+    resources: ResourceState;
+    world: WorldState;
+    time: TimeState;
+    comeback: ComebackState;
+}
