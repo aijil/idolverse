@@ -13,6 +13,8 @@ export const initialGameState: GameState = {
         dance: 60,
         rap: 50,
         stagePerformance: 60,
+        creativity: 50,
+        elegantExpression: 50,
         visualPotential: 85,
         vocalPotential: 80,
         dancePotential: 80,

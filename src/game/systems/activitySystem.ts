@@ -1,10 +1,14 @@
 import type {
     Activity,
-    ActivityEffectStat,
+    ActivityIdolEffectStat,
     ActivityResult,
 } from "../types/activity";
 import type { GameState } from "../types/game";
+import type { ResourceState } from "../types/resource";
+import { clamp } from "../utils/clamp";
 import { modifyStat } from "../utils/stat";
+import { updateFanState } from "./fanSystem";
+import { updatePublicState } from "./reputationSystem";
 import { advanceDays } from "./timeSystem";
 
 export interface ActivityExecution {
@@ -25,9 +29,42 @@ function formatChange(label: string, before: number, after: number): string | nu
     return `${label} ${difference > 0 ? "+" : ""}${difference}`;
 }
 
-function growthMultiplier(state: GameState, stat: ActivityEffectStat): number {
-    if (stat === "stagePerformance") return 1;
-    return state.idol[potentialByStat[stat]] / 100;
+function growthMultiplier(state: GameState, stat: ActivityIdolEffectStat): number {
+    if (stat in potentialByStat) {
+        const potential = potentialByStat[stat as keyof typeof potentialByStat];
+        return state.idol[potential] / 100;
+    }
+
+    if (stat === "visual") return state.idol.visualPotential / 100;
+    return 1;
+}
+
+function addChanges<State extends object>(
+    current: State,
+    changes: Partial<Record<keyof State, number>> | undefined,
+): State {
+    const next = { ...current };
+
+    if (!changes) return next;
+
+    for (const key of Object.keys(changes) as (keyof State)[]) {
+        const change = changes[key];
+        if (change !== undefined) {
+            next[key] = ((next[key] as number) + change) as State[keyof State];
+        }
+    }
+
+    return next;
+}
+
+function normalizeResources(resources: ResourceState): ResourceState {
+    return {
+        money: Math.max(0, resources.money),
+        trainingResource: clamp(resources.trainingResource, 0, 100),
+        productionQuality: clamp(resources.productionQuality, 0, 100),
+        companySupport: clamp(resources.companySupport, 0, 100),
+        brandValue: clamp(resources.brandValue, 0, 100),
+    };
 }
 
 export function executeActivity(
@@ -50,8 +87,10 @@ export function executeActivity(
 
     const nextIdol = { ...state.idol };
 
-    for (const stat of Object.keys(activity.effects) as ActivityEffectStat[]) {
-        const baseChange = activity.effects[stat];
+    const idolEffects = activity.effects.idol ?? {};
+
+    for (const stat of Object.keys(idolEffects) as ActivityIdolEffectStat[]) {
+        const baseChange = idolEffects[stat];
 
         if (baseChange !== undefined) {
             nextIdol[stat] = modifyStat(
@@ -65,7 +104,28 @@ export function executeActivity(
     nextIdol.stress = modifyStat(nextIdol.stress, activity.stressChange);
     nextIdol.motivation = modifyStat(nextIdol.motivation, activity.motivationChange);
 
-    const changedState: GameState = { ...state, idol: nextIdol };
+    const rawFans = addChanges(
+        state.fans,
+        activity.effects.fans,
+    );
+    const rawPublic = addChanges(
+        state.public,
+        activity.effects.public,
+    );
+    const rawResources = addChanges(
+        state.resources,
+        activity.effects.resources,
+    );
+    const nextFans = updateFanState(rawFans, {});
+    const nextPublic = updatePublicState(rawPublic, {});
+    const nextResources = normalizeResources(rawResources);
+    const changedState: GameState = {
+        ...state,
+        idol: nextIdol,
+        fans: nextFans,
+        public: nextPublic,
+        resources: nextResources,
+    };
     const advancedState = advanceDays(
         changedState,
         activity.durationDays,
@@ -76,10 +136,17 @@ export function executeActivity(
         formatChange("舞蹈", state.idol.dance, nextIdol.dance),
         formatChange("声乐", state.idol.vocal, nextIdol.vocal),
         formatChange("说唱", state.idol.rap, nextIdol.rap),
+        formatChange("视觉", state.idol.visual, nextIdol.visual),
         formatChange("舞台表现", state.idol.stagePerformance, nextIdol.stagePerformance),
+        formatChange("创造力", state.idol.creativity, nextIdol.creativity),
+        formatChange("典雅表现", state.idol.elegantExpression, nextIdol.elegantExpression),
         formatChange("体力", state.idol.energy, nextIdol.energy),
         formatChange("压力", state.idol.stress, nextIdol.stress),
         formatChange("动力", state.idol.motivation, nextIdol.motivation),
+        formatChange("路人粉", state.fans.casualFans, nextFans.casualFans),
+        formatChange("公众评价", state.public.publicReputation, nextPublic.publicReputation),
+        formatChange("媒体关注", state.public.mediaAttention, nextPublic.mediaAttention),
+        formatChange("商业价值", state.resources.brandValue, nextResources.brandValue),
     ].filter((change): change is string => change !== null);
 
     return {

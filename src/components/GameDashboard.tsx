@@ -5,19 +5,20 @@ import SocialStudio from "./SocialStudio";
 import FanTalk from "./FanTalk";
 import ComebackStudio from "./ComebackStudio";
 import EventCenter from "./EventCenter";
-import { activities } from "../game/data/activities";
+import ActivityStudio from "./ActivityStudio";
+
+const DEV_MODE = false;
 
 function GameDashboard() {
     const {
         state,
         executeAction,
         lastActionResult,
-        executeActivity,
-        lastActivityResult,
     } = useGame();
     const [showSocialStudio, setShowSocialStudio] = useState(false);
     const [showFanTalk, setShowFanTalk] = useState(false);
     const [showComebackStudio, setShowComebackStudio] = useState(false);
+    const [showActivityStudio, setShowActivityStudio] = useState(false);
     const { idol, fans, resources, time, world } = state;
 
     if (state.events.pendingEvent) {
@@ -26,6 +27,10 @@ function GameDashboard() {
 
     if (showSocialStudio) {
         return <SocialStudio onBack={() => setShowSocialStudio(false)} />;
+    }
+
+    if (showActivityStudio) {
+        return <ActivityStudio onBack={() => setShowActivityStudio(false)} />;
     }
 
     if (showFanTalk) {
@@ -94,51 +99,48 @@ function GameDashboard() {
 
             <hr />
 
-            <h3>日级活动（迁移试运行）</h3>
-            {activities.map((activity) => (
-                <button
-                    type="button"
-                    key={activity.id}
-                    onClick={() => executeActivity(activity)}
-                >
-                    {activity.name}（{activity.durationDays}天）
-                </button>
-            ))}
-
-            {lastActivityResult && (
-                <section aria-live="polite">
-                    <h3>{lastActivityResult.title}</h3>
-                    {lastActivityResult.changes.map((change) => (
-                        <p key={change}>{change}</p>
-                    ))}
-                    <p>{lastActivityResult.feedback}</p>
-                </section>
-            )}
+            <h3>日常活动</h3>
+            <p>进入活动中心安排训练、休息或公开行程。</p>
+            <button type="button" onClick={() => setShowActivityStudio(true)}>
+                进入活动中心
+            </button>
 
             <hr />
 
-            <h3>本月行动</h3>
-            {actions.map((action) => (
-                <button
-                    type="button"
-                    key={action.id}
-                    onClick={() => {
-                        if (action.id === "sns") {
-                            setShowSocialStudio(true);
-                            return;
-                        }
+            <h3>经营入口</h3>
+            <button type="button" onClick={() => setShowSocialStudio(true)}>
+                SNS营业
+            </button>
+            <button type="button" onClick={() => setShowComebackStudio(true)}>
+                回归企划
+            </button>
 
-                        if (action.id === "comeback") {
-                            setShowComebackStudio(true);
-                            return;
-                        }
+            {DEV_MODE && (
+                <section>
+                    <h3>旧月度行动（开发兼容）</h3>
+                    {actions
+                        .filter((action) => action.id !== "sns" && action.id !== "comeback")
+                        .map((action) => (
+                            <button
+                                type="button"
+                                key={action.id}
+                                onClick={() => executeAction(action)}
+                            >
+                                {action.name}
+                            </button>
+                        ))}
 
-                        executeAction(action);
-                    }}
-                >
-                    {action.name}
-                </button>
-            ))}
+                    {lastActionResult && (
+                        <section aria-live="polite">
+                            <h3>{lastActionResult.title}</h3>
+                            {lastActionResult.changes.map((change) => (
+                                <p key={change}>{change}</p>
+                            ))}
+                            <p>制作人评价：“{lastActionResult.feedback}”</p>
+                        </section>
+                    )}
+                </section>
+            )}
 
             <h3>关系互动</h3>
             <p>粉丝互动不会消耗本月行动。</p>
@@ -146,15 +148,6 @@ function GameDashboard() {
                 粉丝互动
             </button>
 
-            {lastActionResult && (
-                <section aria-live="polite">
-                    <h3>{lastActionResult.title}</h3>
-                    {lastActionResult.changes.map((change) => (
-                        <p key={change}>{change}</p>
-                    ))}
-                    <p>制作人评价：“{lastActionResult.feedback}”</p>
-                </section>
-            )}
         </section>
     );
 }

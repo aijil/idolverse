@@ -1,8 +1,22 @@
-export type ActivityEffectStat =
+import type { FanState } from "./fan";
+import type { PublicState } from "./public";
+import type { ResourceState } from "./resource";
+
+export type ActivityIdolEffectStat =
     | "dance"
     | "vocal"
     | "rap"
-    | "stagePerformance";
+    | "visual"
+    | "stagePerformance"
+    | "creativity"
+    | "elegantExpression";
+
+export interface ActivityEffects {
+    idol?: Partial<Record<ActivityIdolEffectStat, number>>;
+    fans?: Partial<Record<keyof FanState, number>>;
+    public?: Partial<Record<keyof PublicState, number>>;
+    resources?: Partial<Record<keyof ResourceState, number>>;
+}
 
 export interface Activity {
     id: string;
@@ -13,7 +27,7 @@ export interface Activity {
     energyCost: number;
     stressChange: number;
     motivationChange: number;
-    effects: Partial<Record<ActivityEffectStat, number>>;
+    effects: ActivityEffects;
 }
 
 export interface ActivityResult {

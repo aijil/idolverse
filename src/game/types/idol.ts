@@ -11,6 +11,8 @@ export interface IdolState {
     dance: number;
     rap: number;
     stagePerformance: number;
+    creativity: number;
+    elegantExpression: number;
 
     visualPotential: number;
     vocalPotential: number;
