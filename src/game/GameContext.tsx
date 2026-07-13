@@ -32,6 +32,8 @@ import {
     checkReleaseEvents,
     resolveEventChoice as applyEventChoice,
 } from "./systems/eventSystem";
+import type { Activity, ActivityResult } from "./types/activity";
+import { executeActivity as runActivity } from "./systems/activitySystem";
 
 interface GameContextType {
     state: GameState;
@@ -55,6 +57,8 @@ interface GameContextType {
     releaseComeback: () => void;
     lastReleaseResult: ComebackResult | null;
     resolveEventChoice: (eventId: string, choiceId: string) => void;
+    executeActivity: (activity: Activity) => void;
+    lastActivityResult: ActivityResult | null;
 }
 
 const GameContext = createContext<GameContextType | null>(null);
@@ -69,6 +73,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         useState<ComebackPlanEvaluation | null>(null);
     const [lastReleaseResult, setLastReleaseResult] =
         useState<ComebackResult | null>(null);
+    const [lastActivityResult, setLastActivityResult] =
+        useState<ActivityResult | null>(null);
 
     function updateState(nextState: SetStateAction<GameState>) {
         setState(nextState);
@@ -175,6 +181,24 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setState(resolution.state);
     }
 
+    function executeActivity(activity: Activity) {
+        if (state.events.pendingEvent) return;
+
+        const execution = runActivity(state, activity);
+        setLastActivityResult(execution.result);
+
+        if (!execution.result.success) return;
+
+        const crossedMonth =
+            execution.state.time.currentYear !== state.time.currentYear ||
+            execution.state.time.currentMonth !== state.time.currentMonth;
+        setState(
+            crossedMonth
+                ? checkMonthlyEvent(execution.state).state
+                : execution.state,
+        );
+    }
+
     return (
         <GameContext.Provider
             value={{
@@ -198,6 +222,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
                 releaseComeback,
                 lastReleaseResult,
                 resolveEventChoice,
+                executeActivity,
+                lastActivityResult,
             }}
         >
             {children}

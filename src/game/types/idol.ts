@@ -10,6 +10,7 @@ export interface IdolState {
     vocal: number;
     dance: number;
     rap: number;
+    stagePerformance: number;
 
     visualPotential: number;
     vocalPotential: number;
@@ -18,6 +19,7 @@ export interface IdolState {
 
     energy: number;
     stress: number;
+    motivation: number;
 
     age: number;
     careerYear: number;

@@ -5,9 +5,16 @@ import SocialStudio from "./SocialStudio";
 import FanTalk from "./FanTalk";
 import ComebackStudio from "./ComebackStudio";
 import EventCenter from "./EventCenter";
+import { activities } from "../game/data/activities";
 
 function GameDashboard() {
-    const { state, executeAction, lastActionResult } = useGame();
+    const {
+        state,
+        executeAction,
+        lastActionResult,
+        executeActivity,
+        lastActivityResult,
+    } = useGame();
     const [showSocialStudio, setShowSocialStudio] = useState(false);
     const [showFanTalk, setShowFanTalk] = useState(false);
     const [showComebackStudio, setShowComebackStudio] = useState(false);
@@ -31,7 +38,9 @@ function GameDashboard() {
 
     return (
         <section>
-            <h2>{time.currentYear}年 {time.currentMonth}月</h2>
+            <h2>
+                {time.date.year}年 {time.date.month}月 {time.date.day}日
+            </h2>
             <p>生涯第 {idol.careerYear} 年</p>
             <p>当前回归阶段：{state.comeback.status}</p>
 
@@ -46,6 +55,11 @@ function GameDashboard() {
             <label>
                 压力：{Math.round(idol.stress)}
                 <progress max="100" value={idol.stress} />
+            </label>
+            <br />
+            <label>
+                动力：{Math.round(idol.motivation)}
+                <progress max="100" value={idol.motivation} />
             </label>
 
             <h3>粉丝</h3>
@@ -76,6 +90,29 @@ function GameDashboard() {
                         {event.feedback && <p>结果：{event.feedback}</p>}
                     </article>
                 ))
+            )}
+
+            <hr />
+
+            <h3>日级活动（迁移试运行）</h3>
+            {activities.map((activity) => (
+                <button
+                    type="button"
+                    key={activity.id}
+                    onClick={() => executeActivity(activity)}
+                >
+                    {activity.name}（{activity.durationDays}天）
+                </button>
+            ))}
+
+            {lastActivityResult && (
+                <section aria-live="polite">
+                    <h3>{lastActivityResult.title}</h3>
+                    {lastActivityResult.changes.map((change) => (
+                        <p key={change}>{change}</p>
+                    ))}
+                    <p>{lastActivityResult.feedback}</p>
+                </section>
             )}
 
             <hr />
