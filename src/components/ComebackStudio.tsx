@@ -7,6 +7,7 @@ import { getAvailableFunds } from "../game/systems/resourceSystem";
 import { genres } from "../game/song";
 import { getGenreAbilityProfile } from "../game/data/genreAbilityProfiles";
 import { ABILITY_LABELS } from "../game/data/abilityConfig";
+import { activities } from "../game/data/activities";
 
 interface ComebackStudioProps {
     onBack?: () => void;
@@ -81,6 +82,12 @@ function ComebackStudio({ onBack }: ComebackStudioProps) {
                     {ABILITY_LABELS[focus.ability]} {Math.round(focus.weight * 100)}%：{focus.reason}
                 </p>
             ))}
+            <p>
+                推荐培养：{selectedGenreProfile.recommendedActivityIds
+                    .map((activityId) => activities.find((activity) => activity.id === activityId)?.name)
+                    .filter((name): name is string => Boolean(name))
+                    .join("、")}
+            </p>
 
             <h3>3. 设置 Hook：{hookStrength}</h3>
             <input

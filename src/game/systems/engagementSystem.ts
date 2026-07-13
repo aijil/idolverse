@@ -124,6 +124,8 @@ export function resetMonthlyEngagement(state: GameState): GameState {
             fanInteractionsThisMonth: 0,
             socialSuggestionsShownThisMonth: 0,
             suggestionCountsByActivity: {},
+            magazineShootsThisMonth: 0,
+            varietyRecordingsThisMonth: 0,
             pendingSocialSuggestion:
                 state.engagement.pendingSocialSuggestion?.status === "dismissed"
                     ? undefined

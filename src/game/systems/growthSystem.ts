@@ -15,7 +15,24 @@ export interface GrowthResult {
     baseGain: number;
     potentialMultiplier: number;
     stateEfficiency: number;
+    diminishingMultiplier: number;
     finalGain: number;
+}
+
+export function getAbilityGrowthMultiplier(currentValue: number): number {
+    if (currentValue >= 100) return 0;
+    if (currentValue >= 95) return 0.25;
+    if (currentValue >= 85) return 0.5;
+    if (currentValue >= 75) return 0.75;
+    return 1;
+}
+
+export function getAbilityGrowthFeedback(multiplier: number): string | null {
+    if (multiplier === 0) return "当前能力已经达到上限，普通训练不再带来提升。";
+    if (multiplier <= 0.25) return "当前能力已接近顶尖，普通训练带来的提升非常有限。";
+    if (multiplier <= 0.5) return "从优秀走向顶尖需要更精细和持续的训练。";
+    if (multiplier <= 0.75) return "能力已经进入稳定阶段，提升速度开始放缓。";
+    return null;
 }
 
 function potentialMultiplier(idol: IdolState, stat: GrowthStat): number {
@@ -61,10 +78,11 @@ export function applyGrowth(
     const baseGain = Math.max(0, input.baseGain);
     const potential = potentialMultiplier(idol, input.stat);
     const stateEfficiency = calculateStateEfficiency(idol);
-    const calculatedGain = baseGain * potential * stateEfficiency;
     const before = input.stat === "conceptExpression"
         ? getConceptExpression(idol)
         : idol[input.stat];
+    const diminishingMultiplier = getAbilityGrowthMultiplier(before);
+    const calculatedGain = baseGain * potential * stateEfficiency * diminishingMultiplier;
     const maximumValue = Math.max(before, input.maximumValue ?? 100);
     const after = modifyStat(before, calculatedGain, 0, maximumValue);
 
@@ -77,6 +95,7 @@ export function applyGrowth(
         baseGain,
         potentialMultiplier: potential,
         stateEfficiency,
+        diminishingMultiplier,
         finalGain: after - before,
     };
 }

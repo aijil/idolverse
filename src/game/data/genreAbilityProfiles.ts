@@ -12,6 +12,7 @@ export interface GenreAbilityProfile {
     displayName: string;
     primaryAbilities: readonly [GenreAbilityFocus, GenreAbilityFocus, GenreAbilityFocus];
     description: string;
+    recommendedActivityIds: readonly string[];
 }
 
 export const genreAbilityProfiles: Record<GenreId, GenreAbilityProfile> = {
@@ -24,6 +25,7 @@ export const genreAbilityProfiles: Record<GenreId, GenreAbilityProfile> = {
             { ability: "visual", weight: 0.2, reason: "鲜明视觉帮助大众快速记住作品。" },
         ],
         description: "强调编舞、舞台感染力和视觉记忆点。",
+        recommendedActivityIds: ["dance_training", "jazz_training", "heels_training", "beauty_care"],
     },
     rnb: {
         genreId: "rnb",
@@ -34,6 +36,7 @@ export const genreAbilityProfiles: Record<GenreId, GenreAbilityProfile> = {
             { ability: "visual", weight: 0.2, reason: "视觉质感强化成熟氛围。" },
         ],
         description: "强调歌唱、情绪表达和视觉质感。",
+        recommendedActivityIds: ["vocal_training", "ballet_training", "magazine_shoot", "beauty_care"],
     },
     hip_hop: {
         genreId: "hip_hop",
@@ -44,6 +47,7 @@ export const genreAbilityProfiles: Record<GenreId, GenreAbilityProfile> = {
             { ability: "stagePerformance", weight: 0.2, reason: "台风放大个人特色。" },
         ],
         description: "强调Rap表达、律动和台风。",
+        recommendedActivityIds: ["rap_training", "hiphop_training", "jazz_training", "heels_training"],
     },
     edm: {
         genreId: "edm",
@@ -54,6 +58,7 @@ export const genreAbilityProfiles: Record<GenreId, GenreAbilityProfile> = {
             { ability: "creativity", weight: 0.25, reason: "创意帮助电子舞台形成记忆点。" },
         ],
         description: "强调舞蹈爆发、舞台能量和创意设计。",
+        recommendedActivityIds: ["dance_training", "jazz_training", "heels_training", "hobby_class"],
     },
     experimental: {
         genreId: "experimental",
@@ -64,9 +69,16 @@ export const genreAbilityProfiles: Record<GenreId, GenreAbilityProfile> = {
             { ability: "rap", weight: 0.25, reason: "节奏表达帮助非常规段落建立重心。" },
         ],
         description: "强调创意、概念表达和节奏个性。",
+        recommendedActivityIds: ["hobby_class", "ballet_training", "heels_training", "magazine_shoot", "rap_training"],
     },
 };
 
 export function getGenreAbilityProfile(genreId: GenreId): GenreAbilityProfile {
     return genreAbilityProfiles[genreId];
+}
+
+export function getGenreNamesForActivity(activityId: string): string[] {
+    return Object.values(genreAbilityProfiles)
+        .filter((profile) => profile.recommendedActivityIds.includes(activityId))
+        .map((profile) => profile.displayName);
 }

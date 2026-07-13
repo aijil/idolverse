@@ -22,5 +22,7 @@ export interface EngagementState {
     periodKey: string;
     socialSuggestionsShownThisMonth: number;
     suggestionCountsByActivity: Record<string, number>;
+    magazineShootsThisMonth: number;
+    varietyRecordingsThisMonth: number;
     pendingSocialSuggestion?: SocialSuggestion;
 }

@@ -6,11 +6,17 @@ import type {
 import type { GameState } from "../types/game";
 import { modifyStat } from "../utils/stat";
 import { updateFanState } from "./fanSystem";
-import { applyGrowth } from "./growthSystem";
+import { applyGrowth, getAbilityGrowthFeedback } from "./growthSystem";
 import { updatePublicState } from "./reputationSystem";
 import { normalizeResourceState } from "./resourceSystem";
 import { advanceDays } from "./timeSystem";
 import { createActivitySocialSuggestion } from "./activitySocialSystem";
+import {
+    getPublicActivityRewardFeedback,
+    getPublicActivityRewardMultiplier,
+    isPublicActivity,
+    recordPublicActivity,
+} from "./activityExposureSystem";
 
 export interface ActivityExecution {
     state: GameState;
@@ -27,6 +33,7 @@ function formatChange(label: string, before: number, after: number): string | nu
 function addChanges<State extends object>(
     current: State,
     changes: Partial<Record<keyof State, number>> | undefined,
+    multiplier = 1,
 ): State {
     const next = { ...current };
 
@@ -35,7 +42,7 @@ function addChanges<State extends object>(
     for (const key of Object.keys(changes) as (keyof State)[]) {
         const change = changes[key];
         if (change !== undefined) {
-            next[key] = ((next[key] as number) + change) as State[keyof State];
+            next[key] = ((next[key] as number) + change * multiplier) as State[keyof State];
         }
     }
 
@@ -88,6 +95,11 @@ export function executeActivity(
 
     let nextIdol = { ...state.idol };
     const growthLimitMessages: string[] = [];
+    const growthFeedbackMessages = new Set<string>();
+    const publicActivityId = isPublicActivity(activity.id) ? activity.id : undefined;
+    const externalRewardMultiplier = publicActivityId
+        ? getPublicActivityRewardMultiplier(state.engagement, publicActivityId)
+        : 1;
 
     const idolEffects = activity.effects.idol ?? {};
 
@@ -103,11 +115,14 @@ export function executeActivity(
                 ? baseline + limit.maximumIncrease
                 : undefined;
             const beforeGrowth = nextIdol[stat];
-            nextIdol = applyGrowth(nextIdol, {
+            const growth = applyGrowth(nextIdol, {
                 stat,
                 baseGain: baseChange,
                 maximumValue,
-            }).idol;
+            });
+            nextIdol = growth.idol;
+            const growthFeedback = getAbilityGrowthFeedback(growth.diminishingMultiplier);
+            if (growthFeedback) growthFeedbackMessages.add(growthFeedback);
 
             if (limit && maximumValue !== undefined &&
                 beforeGrowth >= maximumValue && nextIdol[stat] === beforeGrowth) {
@@ -123,14 +138,17 @@ export function executeActivity(
     const rawFans = addChanges(
         state.fans,
         activity.effects.fans,
+        externalRewardMultiplier,
     );
     const rawPublic = addChanges(
         state.public,
         activity.effects.public,
+        externalRewardMultiplier,
     );
     const rawResources = addChanges(
         state.resources,
         activity.effects.resources,
+        externalRewardMultiplier,
     );
     const nextFans = updateFanState(rawFans, {});
     const nextPublic = updatePublicState(rawPublic, {});
@@ -141,6 +159,9 @@ export function executeActivity(
         fans: nextFans,
         public: nextPublic,
         resources: nextResources,
+        engagement: publicActivityId
+            ? recordPublicActivity(state.engagement, publicActivityId)
+            : state.engagement,
     };
     const advancedState = advanceDays(
         changedState,
@@ -180,8 +201,10 @@ export function executeActivity(
             changes,
             feedback: [
                 `活动占用 ${activity.durationDays} 天。`,
+                ...growthFeedbackMessages,
                 ...growthLimitMessages,
-            ].join(" "),
+                getPublicActivityRewardFeedback(externalRewardMultiplier),
+            ].filter((message): message is string => message !== null).join(" "),
             socialSuggestion: socialSuggestion.suggestion,
             socialSuggestionNotice: socialSuggestion.notice,
         },

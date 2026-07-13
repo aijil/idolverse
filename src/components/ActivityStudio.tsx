@@ -1,5 +1,11 @@
 import { activities } from "../game/data/activities";
 import { useGame } from "../game/GameContext";
+import { getGenreNamesForActivity } from "../game/data/genreAbilityProfiles";
+import {
+    getPublicActivityCount,
+    getPublicActivityRewardMultiplier,
+    isPublicActivity,
+} from "../game/systems/activityExposureSystem";
 
 interface ActivityStudioProps {
     onBack: () => void;
@@ -36,10 +42,26 @@ function ActivityStudio({ onBack, onOpenSocialSuggestion }: ActivityStudioProps)
             </p>
             <p>选择训练、休息或公开行程；完成后日期会推进相应天数。</p>
 
-            {activities.map((activity) => (
-                <article key={activity.id}>
+            {activities.map((activity) => {
+                const suitableGenres = getGenreNamesForActivity(activity.id);
+                const publicActivityId = isPublicActivity(activity.id) ? activity.id : undefined;
+                const publicActivityCount = publicActivityId
+                    ? getPublicActivityCount(state.engagement, publicActivityId)
+                    : 0;
+                const rewardMultiplier = publicActivityId
+                    ? getPublicActivityRewardMultiplier(state.engagement, publicActivityId)
+                    : 1;
+
+                return <article key={activity.id}>
                     <h3>{activity.name}</h3>
                     <p>{activity.description}</p>
+                    {suitableGenres.length > 0 && <p>适合：{suitableGenres.join(" / ")}</p>}
+                    {publicActivityCount > 0 && (
+                        <p>
+                            本月已安排 {publicActivityCount} 次；本次外部收益为 {Math.round(rewardMultiplier * 100)}%。
+                            {rewardMultiplier < 1 && " 新增曝光的边际效果正在下降。"}
+                        </p>
+                    )}
                     <button
                         type="button"
                         onClick={() => executeActivity(activity)}
@@ -47,8 +69,8 @@ function ActivityStudio({ onBack, onOpenSocialSuggestion }: ActivityStudioProps)
                     >
                         安排活动（{activity.durationDays}天）
                     </button>
-                </article>
-            ))}
+                </article>;
+            })}
 
             {lastActivityResult && (
                 <section aria-live="polite">

@@ -89,6 +89,8 @@ export const initialGameState: GameState = {
         periodKey: "2026-01",
         socialSuggestionsShownThisMonth: 0,
         suggestionCountsByActivity: {},
+        magazineShootsThisMonth: 0,
+        varietyRecordingsThisMonth: 0,
     },
     events: {
         history: [],
