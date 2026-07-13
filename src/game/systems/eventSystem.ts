@@ -21,6 +21,29 @@ export interface EventChoiceResult {
     choice: EventChoice;
 }
 
+export interface StressRiskProfile {
+    level: "stable" | "elevated" | "high" | "critical";
+    negativeEventProbabilityModifier: number;
+}
+
+export function getStressRiskProfile(stress: number): StressRiskProfile {
+    const normalizedStress = clamp(stress, 0, 100);
+
+    if (normalizedStress >= 90) {
+        return { level: "critical", negativeEventProbabilityModifier: 0.3 };
+    }
+
+    if (normalizedStress >= 80) {
+        return { level: "high", negativeEventProbabilityModifier: 0.15 };
+    }
+
+    if (normalizedStress >= 70) {
+        return { level: "elevated", negativeEventProbabilityModifier: 0.05 };
+    }
+
+    return { level: "stable", negativeEventProbabilityModifier: 0 };
+}
+
 function monthIndex(year: number, month: number): number {
     return year * 12 + month;
 }
@@ -72,8 +95,10 @@ function isOffCooldown(state: GameState, event: GameEvent): boolean {
 export function calculateEventProbability(state: GameState, event: GameEvent): number {
     let probability = event.probability;
 
-    if (event.id === "livestream_misstatement" && state.idol.stress > 80) {
-        probability += 0.3;
+    if (event.type === "negative") {
+        probability += getStressRiskProfile(
+            state.idol.stress,
+        ).negativeEventProbabilityModifier;
     }
 
     if (event.id === "viral_fancam") {
