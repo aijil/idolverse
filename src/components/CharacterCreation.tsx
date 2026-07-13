@@ -132,6 +132,7 @@ function CharacterCreation(){
                                     updateIdol({
                                         ...nextIdol,
                                         identity: nextIdentity.name,
+                                        identityId: nextIdentity.id,
                                         brandIdentity: nextIdentity.name,
                                     });
 
@@ -198,6 +199,8 @@ function CharacterCreation(){
                         ...testIdol,
                         identity: identity.name,
                         brandIdentity: identity.name,
+                        identityId: identity.id,
+                        initialVisual: testIdol.visual,
                         creationCompleted: true,
                     });
                 }}

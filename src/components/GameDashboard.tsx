@@ -13,6 +13,12 @@ import {
 } from "../game/systems/projectSystem";
 import { getAvailableFunds } from "../game/systems/resourceSystem";
 import ReleaseResult from "./ReleaseResult";
+import {
+    ABILITY_LABELS,
+    CORE_ABILITIES,
+    SUPPORT_ABILITIES,
+    abilityLevel,
+} from "../game/data/abilityConfig";
 
 const DEV_MODE = false;
 
@@ -88,6 +94,22 @@ function GameDashboard() {
 
             <h3>你的偶像</h3>
             <p>定位：{idol.identity}</p>
+
+            <h4>基础能力</h4>
+            {CORE_ABILITIES.map((ability) => (
+                <p key={ability}>
+                    {ABILITY_LABELS[ability]}：{Math.round(idol[ability])} · {abilityLevel(idol[ability])}
+                </p>
+            ))}
+
+            <h4>辅助能力</h4>
+            {SUPPORT_ABILITIES.map((ability) => (
+                <p key={ability}>
+                    {ABILITY_LABELS[ability]}：{Math.round(idol[ability])} · {abilityLevel(idol[ability])}
+                </p>
+            ))}
+
+            <h4>当前状态</h4>
 
             <label>
                 体力：{Math.round(idol.energy)}

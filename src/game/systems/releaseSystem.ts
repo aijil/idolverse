@@ -8,6 +8,16 @@ import { clamp } from "../utils/clamp";
 import { modifyStat } from "../utils/stat";
 import { settleReservedFunds } from "./resourceSystem";
 import { evaluateComebackPlan } from "./comebackSystem";
+import { calculateComebackQuality } from "./comebackQualitySystem";
+import { isIdentityCompatibleWithConcept } from "../data/identityCompatibility";
+import { getConceptExpression } from "../data/abilityConfig";
+import { resolveGenreId } from "../song";
+import type { ComebackPerformanceSnapshot } from "../types/project";
+import {
+    HIT_PROBABILITY_WEIGHTS,
+    MARKETING_BUDGET_FOR_MAXIMUM_REACH,
+    RELEASE_SCORE_WEIGHTS,
+} from "../data/comebackQualityConfig";
 
 export interface ReleaseExecution {
     state: GameState;
@@ -68,11 +78,16 @@ function applyPromotionPeriod(
     let controversy = state.public.controversy;
     const events: string[] = [];
 
-    if (state.idol.dance >= 70) {
+    const snapshot = state.projects.activeComeback?.performance;
+    const dance = snapshot?.dance ?? state.idol.dance;
+    const vocal = snapshot?.vocal ?? state.idol.vocal;
+    const visual = snapshot?.visual ?? state.idol.visual;
+
+    if (dance >= 70) {
         attention = modifyStat(attention, 8);
         fans.casualFans += 3000;
         events.push("第1周：首秀舞台表现亮眼，舞蹈片段开始传播。");
-    } else if (state.idol.vocal < 50) {
+    } else if (vocal < 50) {
         reputation = modifyStat(reputation, -5);
         controversy = modifyStat(controversy, 8);
         events.push("第1周：现场状态不稳，引发唱功讨论。");
@@ -81,7 +96,7 @@ function applyPromotionPeriod(
         events.push("第1周：首秀舞台稳定完成。");
     }
 
-    if (state.idol.visual >= 70) {
+    if (visual >= 70) {
         fans.visualFans += 5000;
         attention = modifyStat(attention, 5);
         events.push("第2周：舞台直拍出圈，视觉粉快速增长。");
@@ -108,6 +123,22 @@ function applyPromotionPeriod(
     return { fans, reputation, attention, controversy, events };
 }
 
+function currentPerformanceSnapshot(state: GameState): ComebackPerformanceSnapshot {
+    return {
+        visual: state.idol.visual,
+        vocal: state.idol.vocal,
+        rap: state.idol.rap,
+        dance: state.idol.dance,
+        stagePerformance: state.idol.stagePerformance,
+        creativity: state.idol.creativity,
+        conceptExpression: getConceptExpression(state.idol),
+        energy: state.idol.energy,
+        stress: state.idol.stress,
+        motivation: state.idol.motivation,
+        productionQuality: state.resources.productionQuality,
+    };
+}
+
 export function releaseComeback(state: GameState): ReleaseExecution {
     const project = state.projects.activeComeback;
 
@@ -115,8 +146,12 @@ export function releaseComeback(state: GameState): ReleaseExecution {
         throw new Error("只有完成全部制作任务的回归企划可以发行");
     }
 
-    const concept = concepts.find((item) => item.name === project.concept);
-    const genre = genres.find((item) => item.name === project.genre);
+    const concept = concepts.find((item) =>
+        project.conceptId ? item.id === project.conceptId : item.name === project.concept
+    );
+    const genre = genres.find((item) =>
+        project.genreId ? item.id === project.genreId : item.name === project.genre
+    );
     const visualConcept = visualConcepts.find(
         (item) => item.name === project.visualConcept,
     );
@@ -134,29 +169,43 @@ export function releaseComeback(state: GameState): ReleaseExecution {
     });
     const fanExpectation = (state.fans.coreSatisfaction + state.fans.trust) / 2;
     const publicReach = (state.public.publicReputation + state.public.mediaAttention) / 2;
-    const songQuality = (evaluation.hookFit + project.productionQuality) / 2;
-    const budgetScore = clamp(project.marketingBudget / 500, 0, 100);
+    const marketingReach = clamp(
+        project.marketingBudget / MARKETING_BUDGET_FOR_MAXIMUM_REACH * 100,
+        0,
+        100,
+    );
+    const quality = calculateComebackQuality({
+        genreId: project.genreId ?? resolveGenreId(project.genre),
+        snapshot: project.performance ?? currentPerformanceSnapshot(state),
+        conceptFit: evaluation.conceptFit,
+    });
     const musicScore = Math.round(
-        songQuality * 0.45 + evaluation.marketFit * 0.25 + concept.accessibility * 0.3,
+        quality.comebackQuality * RELEASE_SCORE_WEIGHTS.music.quality +
+        evaluation.marketFit * RELEASE_SCORE_WEIGHTS.music.market +
+        concept.accessibility * RELEASE_SCORE_WEIGHTS.music.accessibility,
     );
     const salesScore = Math.round(
-        fanExpectation * 0.5 + evaluation.expectedScore * 0.3 + state.resources.companySupport * 0.2,
+        fanExpectation * RELEASE_SCORE_WEIGHTS.sales.fanExpectation +
+        quality.comebackQuality * RELEASE_SCORE_WEIGHTS.sales.quality +
+        state.resources.companySupport * RELEASE_SCORE_WEIGHTS.sales.companySupport,
     );
     const publicScore = Math.round(
-        publicReach * 0.4 + concept.accessibility * 0.25 + budgetScore * 0.2 + evaluation.visualFit * 0.15,
+        publicReach * RELEASE_SCORE_WEIGHTS.public.publicReach +
+        quality.comebackQuality * RELEASE_SCORE_WEIGHTS.public.quality +
+        concept.accessibility * RELEASE_SCORE_WEIGHTS.public.accessibility +
+        marketingReach * RELEASE_SCORE_WEIGHTS.public.marketing,
     );
     const hitProbability = clamp(Math.round(
-        evaluation.conceptFit * 0.15 +
-        evaluation.marketFit * 0.15 +
-        songQuality * 0.25 +
-        fanExpectation * 0.2 +
-        publicScore * 0.15 +
-        evaluation.genreFit * 0.1,
+        quality.comebackQuality * HIT_PROBABILITY_WEIGHTS.comebackQuality +
+        evaluation.marketFit * HIT_PROBABILITY_WEIGHTS.marketFit +
+        fanExpectation * HIT_PROBABILITY_WEIGHTS.fanExpectation +
+        publicReach * HIT_PROBABILITY_WEIGHTS.publicReach +
+        marketingReach * HIT_PROBABILITY_WEIGHTS.marketingReach,
     ), 0, 100);
     const chartPerformance = classify(hitProbability);
     const reactions = createReactions(chartPerformance);
     const rates = growthRates[chartPerformance];
-    const identityConflict = concept.name !== state.idol.identity;
+    const identityConflict = !isIdentityCompatibleWithConcept(state.idol, concept.id);
     const fansAfterRelease: FanState = {
         ...state.fans,
         coreFans: Math.max(0, Math.round(state.fans.coreFans * (1 + rates.core))),
@@ -200,6 +249,7 @@ export function releaseComeback(state: GameState): ReleaseExecution {
         mediaReaction: reactions.media,
         chartPerformance,
         promotionEvents: [],
+        quality,
     };
 
     return {

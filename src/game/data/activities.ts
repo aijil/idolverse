@@ -1,15 +1,16 @@
 import type { Activity } from "../types/activity";
+import { BEAUTY_CARE_RULES } from "./abilityConfig";
 
 export const activities: Activity[] = [
     {
         id: "dance_training",
         name: "舞蹈训练",
-        description: "进行一天专业舞蹈训练，提升舞蹈与舞台表现。",
+        description: "进行一天基础舞蹈训练，稳定提升动作完成度。",
         durationDays: 1,
-        energyCost: 15,
-        stressChange: 5,
-        motivationChange: -3,
-        effects: { idol: { dance: 5, stagePerformance: 3 } },
+        energyCost: 10,
+        stressChange: 3,
+        motivationChange: -1,
+        effects: { idol: { dance: 5, stagePerformance: 1 } },
     },
     {
         id: "vocal_training",
@@ -19,7 +20,7 @@ export const activities: Activity[] = [
         energyCost: 8,
         stressChange: 3,
         motivationChange: -1,
-        effects: { idol: { vocal: 5 } },
+        effects: { idol: { vocal: 5, stagePerformance: 0.5 } },
     },
     {
         id: "rap_training",
@@ -29,16 +30,16 @@ export const activities: Activity[] = [
         energyCost: 8,
         stressChange: 3,
         motivationChange: -1,
-        effects: { idol: { rap: 5 } },
+        effects: { idol: { rap: 5, creativity: 1 } },
     },
     {
         id: "rest",
         name: "休息调整",
-        description: "暂停工作七天，恢复体力、压力和行动动力。",
-        durationDays: 7,
-        energyCost: -25,
-        stressChange: -15,
-        motivationChange: 10,
+        description: "暂停工作三天，进行一次短期状态调整。",
+        durationDays: 3,
+        energyCost: -18,
+        stressChange: -12,
+        motivationChange: 7,
         effects: {},
     },
     {
@@ -49,17 +50,17 @@ export const activities: Activity[] = [
         energyCost: 10,
         stressChange: 4,
         motivationChange: -1,
-        effects: { idol: { dance: 4, elegantExpression: 4 } },
+        effects: { idol: { dance: 4, conceptExpression: 4 } },
     },
     {
         id: "jazz_training",
         name: "Jazz训练",
         description: "强化律动和表现张力，提升舞蹈与舞台表现。",
         durationDays: 1,
-        energyCost: 12,
-        stressChange: 5,
-        motivationChange: -2,
-        effects: { idol: { dance: 5, stagePerformance: 3 } },
+        energyCost: 14,
+        stressChange: 6,
+        motivationChange: -3,
+        effects: { idol: { dance: 4, stagePerformance: 4 } },
     },
     {
         id: "hiphop_training",
@@ -69,7 +70,7 @@ export const activities: Activity[] = [
         energyCost: 12,
         stressChange: 5,
         motivationChange: -2,
-        effects: { idol: { dance: 4, rap: 2 } },
+        effects: { idol: { rap: 4, dance: 3, stagePerformance: 1 } },
     },
     {
         id: "heels_training",
@@ -79,7 +80,7 @@ export const activities: Activity[] = [
         energyCost: 12,
         stressChange: 6,
         motivationChange: -3,
-        effects: { idol: { stagePerformance: 5 } },
+        effects: { idol: { stagePerformance: 4, dance: 1, conceptExpression: 2 } },
     },
     {
         id: "hobby_class",
@@ -99,7 +100,14 @@ export const activities: Activity[] = [
         energyCost: 2,
         stressChange: -3,
         motivationChange: 3,
-        effects: { idol: { visual: 2 } },
+        effects: { idol: { visual: BEAUTY_CARE_RULES.baseGain } },
+        growthLimits: {
+            visual: {
+                baseline: "initialVisual",
+                maximumIncrease: BEAUTY_CARE_RULES.maximumPermanentGain,
+                feedback: BEAUTY_CARE_RULES.limitFeedback,
+            },
+        },
     },
     {
         id: "travel_rest",
@@ -120,6 +128,7 @@ export const activities: Activity[] = [
         stressChange: 6,
         motivationChange: -2,
         effects: {
+            idol: { conceptExpression: 1 },
             public: { mediaAttention: 5 },
             resources: { brandValue: 4 },
         },
@@ -133,6 +142,7 @@ export const activities: Activity[] = [
         stressChange: 5,
         motivationChange: -2,
         effects: {
+            idol: { stagePerformance: 1 },
             fans: { casualFans: 2000 },
             public: { publicReputation: 3, mediaAttention: 8 },
         },

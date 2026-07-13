@@ -26,6 +26,7 @@ import {
     enqueueDeferredCollaborations,
     enqueueSummerFestivalForComeback,
 } from "./careerEventSystem";
+import { getConceptExpression } from "../data/abilityConfig";
 
 const DAYS_PER_MONTH = 30;
 const MONTHS_PER_YEAR = 12;
@@ -189,7 +190,9 @@ export function startComebackProject(
                 id: projectId,
                 status: "concept_planning",
                 concept: selection.concept.name,
+                conceptId: selection.concept.id,
                 genre: selection.genre.name,
+                genreId: selection.genre.id,
                 hookStrength: clamp(selection.hookStrength, 0, 100),
                 visualConcept: selection.visualConcept.name,
                 productionQuality: state.resources.productionQuality,
@@ -255,21 +258,19 @@ export function releaseProjectReservation(state: GameState): GameState {
 
 function performanceSnapshot(state: GameState): ComebackPerformanceSnapshot {
     const { idol, resources } = state;
-    const recordingQuality = Math.round(
-        idol.vocal * 0.35 +
-        idol.dance * 0.2 +
-        idol.rap * 0.1 +
-        idol.stagePerformance * 0.25 +
-        resources.productionQuality * 0.1,
-    );
 
     return {
+        visual: idol.visual,
         vocal: idol.vocal,
-        dance: idol.dance,
         rap: idol.rap,
+        dance: idol.dance,
         stagePerformance: idol.stagePerformance,
+        creativity: idol.creativity,
+        conceptExpression: getConceptExpression(idol),
+        energy: idol.energy,
+        stress: idol.stress,
+        motivation: idol.motivation,
         productionQuality: resources.productionQuality,
-        recordingQuality,
     };
 }
 
@@ -308,7 +309,7 @@ export function executeRecordingMv(
             },
         },
         success: true,
-        message: `录音与 MV 拍摄完成，阶段质量 ${snapshot.recordingQuality}。`,
+        message: "录音与 MV 拍摄完成，七项能力与当前状态已记录为作品快照。",
     };
 }
 
@@ -408,7 +409,9 @@ export function executePromotion(
     const history: ComebackHistoryEntry = {
         id: settledProject.id,
         concept: settledProject.concept,
+        conceptId: settledProject.conceptId,
         genre: settledProject.genre,
+        genreId: settledProject.genreId,
         visualConcept: settledProject.visualConcept,
         startedAt: copyDate(settledProject.startedAt),
         releasedAt: copyDate(settledProject.releasedAt),

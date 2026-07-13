@@ -5,6 +5,8 @@ import { useGame } from "../game/GameContext";
 import { canStartComeback } from "../game/systems/projectSystem";
 import { getAvailableFunds } from "../game/systems/resourceSystem";
 import { genres } from "../game/song";
+import { getGenreAbilityProfile } from "../game/data/genreAbilityProfiles";
+import { ABILITY_LABELS } from "../game/data/abilityConfig";
 
 interface ComebackStudioProps {
     onBack?: () => void;
@@ -25,6 +27,7 @@ function ComebackStudio({ onBack }: ComebackStudioProps) {
         Math.min(20000, getAvailableFunds(state.resources)),
     );
     const availability = canStartComeback(state);
+    const selectedGenreProfile = getGenreAbilityProfile(selectedGenre.id);
 
     function confirmPlan() {
         planComeback({
@@ -72,6 +75,12 @@ function ComebackStudio({ onBack }: ComebackStudioProps) {
             ))}
             <p>{selectedGenre.description}</p>
             <p>最佳 Hook：{selectedGenre.hookRange[0]}–{selectedGenre.hookRange[1]}</p>
+            <p>本曲风重点能力：</p>
+            {selectedGenreProfile.primaryAbilities.map((focus) => (
+                <p key={focus.ability}>
+                    {ABILITY_LABELS[focus.ability]} {Math.round(focus.weight * 100)}%：{focus.reason}
+                </p>
+            ))}
 
             <h3>3. 设置 Hook：{hookStrength}</h3>
             <input

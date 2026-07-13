@@ -70,7 +70,7 @@ export const trainings: TrainingAction[] = [
         duration: 1,
         energyCost: 8,
         stressGain: 3,
-        effects: { dance: 4, elegantExpression: 5 },
+        effects: { dance: 4, conceptExpression: 5 },
     },
     {
         name: "Vocal Training",

@@ -39,6 +39,26 @@ function ReleaseResult({ concept, genre, result }: ReleaseResultProps) {
             <p>销量：{resolvedResult.salesScore}</p>
             <p>话题度：{resolvedResult.publicScore}</p>
 
+            {resolvedResult.quality && (
+                <section>
+                    <h3>作品质量拆分</h3>
+                    <p>总回归质量：{resolvedResult.quality.comebackQuality}</p>
+                    <p>曲风能力完成度：{resolvedResult.quality.genreAbilityScore}</p>
+                    <p>概念适配：{resolvedResult.quality.conceptFit}</p>
+                    <p>制作质量：{resolvedResult.quality.productionQuality}</p>
+                    <p>录制状态：{resolvedResult.quality.recordingReadiness}</p>
+
+                    <h4>本曲风重点能力</h4>
+                    {resolvedResult.quality.focusAbilities.map((focus) => (
+                        <p key={focus.ability}>
+                            {focus.label} {Math.round(focus.weight * 100)}% ·
+                            录制值 {Math.round(focus.value)} · 贡献 {focus.contribution}
+                        </p>
+                    ))}
+                    <p>制作反馈：{resolvedResult.quality.feedback}</p>
+                </section>
+            )}
+
             <h3>四周打歌记录</h3>
             {resolvedResult.promotionEvents.map((event) => <p key={event}>{event}</p>)}
 

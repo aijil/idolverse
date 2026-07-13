@@ -87,6 +87,7 @@ export function executeActivity(
     }
 
     let nextIdol = { ...state.idol };
+    const growthLimitMessages: string[] = [];
 
     const idolEffects = activity.effects.idol ?? {};
 
@@ -94,10 +95,24 @@ export function executeActivity(
         const baseChange = idolEffects[stat];
 
         if (baseChange !== undefined) {
+            const limit = activity.growthLimits?.[stat];
+            const baseline = limit?.baseline === "initialVisual"
+                ? (state.idol.initialVisual ?? state.idol.visual)
+                : undefined;
+            const maximumValue = limit && baseline !== undefined
+                ? baseline + limit.maximumIncrease
+                : undefined;
+            const beforeGrowth = nextIdol[stat];
             nextIdol = applyGrowth(nextIdol, {
                 stat,
                 baseGain: baseChange,
+                maximumValue,
             }).idol;
+
+            if (limit && maximumValue !== undefined &&
+                beforeGrowth >= maximumValue && nextIdol[stat] === beforeGrowth) {
+                growthLimitMessages.push(limit.feedback);
+            }
         }
     }
 
@@ -140,7 +155,11 @@ export function executeActivity(
         formatChange("视觉", state.idol.visual, nextIdol.visual),
         formatChange("舞台表现", state.idol.stagePerformance, nextIdol.stagePerformance),
         formatChange("创造力", state.idol.creativity, nextIdol.creativity),
-        formatChange("典雅表现", state.idol.elegantExpression, nextIdol.elegantExpression),
+        formatChange(
+            "概念表现力",
+            state.idol.conceptExpression ?? state.idol.elegantExpression ?? 50,
+            nextIdol.conceptExpression,
+        ),
         formatChange("体力", state.idol.energy, nextIdol.energy),
         formatChange("压力", state.idol.stress, nextIdol.stress),
         formatChange("动力", state.idol.motivation, nextIdol.motivation),
@@ -159,7 +178,10 @@ export function executeActivity(
             activityId: activity.id,
             title: `${activity.name}完成`,
             changes,
-            feedback: `活动占用 ${activity.durationDays} 天。`,
+            feedback: [
+                `活动占用 ${activity.durationDays} 天。`,
+                ...growthLimitMessages,
+            ].join(" "),
             socialSuggestion: socialSuggestion.suggestion,
             socialSuggestionNotice: socialSuggestion.notice,
         },

@@ -1,7 +1,10 @@
 import type { IdolState } from "./types/idol";
+import type { IdentityId } from "./types/identity";
 
 
 export interface IdolIdentity {
+
+    id:IdentityId;
 
     name:string;
 
@@ -45,6 +48,7 @@ export function generateIdentity(
 
     const scores=[
         {
+            id:"luxury_femme" as const,
             name:"Luxury Femme",
             description:
             "高级感与女性魅力并存的偶像路线",
@@ -66,6 +70,7 @@ export function generateIdentity(
 
 
         {
+            id:"fresh_youth" as const,
             name:"Fresh Youth",
             description:
             "青春自然、具有亲和力的大众偶像路线",
@@ -87,6 +92,7 @@ export function generateIdentity(
 
 
         {
+            id:"performance_idol" as const,
             name:"Performance Idol",
             description:
             "依靠舞台实力获得认可的表演型偶像",

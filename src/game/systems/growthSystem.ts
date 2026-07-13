@@ -1,10 +1,12 @@
 import type { GrowthStat, IdolState } from "../types/idol";
+import { DEFAULT_SUPPORT_POTENTIALS, getConceptExpression } from "../data/abilityConfig";
 import { clamp } from "../utils/clamp";
 import { modifyStat } from "../utils/stat";
 
 export interface GrowthInput {
     stat: GrowthStat;
     baseGain: number;
+    maximumValue?: number;
 }
 
 export interface GrowthResult {
@@ -27,9 +29,14 @@ function potentialMultiplier(idol: IdolState, stat: GrowthStat): number {
         case "rap":
             return idol.rapPotential / 100;
         case "stagePerformance":
+            return (idol.stagePerformancePotential ??
+                DEFAULT_SUPPORT_POTENTIALS.stagePerformancePotential) / 100;
         case "creativity":
-        case "elegantExpression":
-            return 1;
+            return (idol.creativityPotential ??
+                DEFAULT_SUPPORT_POTENTIALS.creativityPotential) / 100;
+        case "conceptExpression":
+            return (idol.conceptExpressionPotential ??
+                DEFAULT_SUPPORT_POTENTIALS.conceptExpressionPotential) / 100;
     }
 }
 
@@ -55,8 +62,11 @@ export function applyGrowth(
     const potential = potentialMultiplier(idol, input.stat);
     const stateEfficiency = calculateStateEfficiency(idol);
     const calculatedGain = baseGain * potential * stateEfficiency;
-    const before = idol[input.stat];
-    const after = modifyStat(before, calculatedGain);
+    const before = input.stat === "conceptExpression"
+        ? getConceptExpression(idol)
+        : idol[input.stat];
+    const maximumValue = Math.max(before, input.maximumValue ?? 100);
+    const after = modifyStat(before, calculatedGain, 0, maximumValue);
 
     return {
         idol: {

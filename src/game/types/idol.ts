@@ -1,3 +1,5 @@
+import type { IdentityId } from "./identity";
+
 export type GrowthStat =
     | "visual"
     | "vocal"
@@ -5,7 +7,11 @@ export type GrowthStat =
     | "rap"
     | "stagePerformance"
     | "creativity"
-    | "elegantExpression";
+    | "conceptExpression";
+
+export type CoreAbility = "visual" | "vocal" | "rap" | "dance";
+export type SupportAbility = "stagePerformance" | "creativity" | "conceptExpression";
+export type IdolAbility = CoreAbility | SupportAbility;
 
 export interface IdolState {
     sexy: number;
@@ -21,12 +27,19 @@ export interface IdolState {
     rap: number;
     stagePerformance: number;
     creativity: number;
-    elegantExpression: number;
+    conceptExpression: number;
+    /** 旧状态读取兼容；新逻辑不再写入此字段。 */
+    elegantExpression?: number;
+
+    initialVisual: number;
 
     visualPotential: number;
     vocalPotential: number;
     dancePotential: number;
     rapPotential: number;
+    stagePerformancePotential: number;
+    creativityPotential: number;
+    conceptExpressionPotential: number;
 
     energy: number;
     stress: number;
@@ -36,6 +49,7 @@ export interface IdolState {
     careerYear: number;
 
     identity: string;
+    identityId?: IdentityId;
     brandIdentity: string;
     creationCompleted: boolean;
 }

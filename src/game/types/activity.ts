@@ -13,6 +13,12 @@ export interface ActivityEffects {
     resources?: Partial<Record<Exclude<keyof ResourceState, "reservedFunds">, number>>;
 }
 
+export interface ActivityGrowthLimit {
+    baseline: "initialVisual";
+    maximumIncrease: number;
+    feedback: string;
+}
+
 export interface Activity {
     id: string;
     name: string;
@@ -23,6 +29,7 @@ export interface Activity {
     stressChange: number;
     motivationChange: number;
     effects: ActivityEffects;
+    growthLimits?: Partial<Record<ActivityIdolEffectStat, ActivityGrowthLimit>>;
 }
 
 export interface ActivityResult {

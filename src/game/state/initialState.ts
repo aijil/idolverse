@@ -1,4 +1,5 @@
 import type { GameState } from "../types/game";
+import { DEFAULT_SUPPORT_POTENTIALS } from "../data/abilityConfig";
 
 export const initialGameState: GameState = {
     idol: {
@@ -14,17 +15,20 @@ export const initialGameState: GameState = {
         rap: 50,
         stagePerformance: 60,
         creativity: 50,
-        elegantExpression: 50,
+        conceptExpression: 50,
+        initialVisual: 70,
         visualPotential: 85,
         vocalPotential: 80,
         dancePotential: 80,
         rapPotential: 75,
+        ...DEFAULT_SUPPORT_POTENTIALS,
         energy: 100,
         stress: 0,
         motivation: 70,
         age: 18,
         careerYear: 1,
         identity: "Luxury Femme",
+        identityId: "luxury_femme",
         brandIdentity: "Luxury Femme",
         creationCompleted: false,
     },

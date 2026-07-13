@@ -1,6 +1,8 @@
 import type { MarketTrend } from "./types/world";
+import type { ConceptId } from "./types/identity";
 
 export interface Concept {
+    id: ConceptId;
     name: string;
     description: string;
 
@@ -32,6 +34,7 @@ export interface Concept {
 
 export const concepts: Concept[] = [
     {
+        id: "luxury_femme",
         name: "Luxury Femme",
         description: "高级、自信、女性魅力路线",
         style: {
@@ -55,6 +58,7 @@ export const concepts: Concept[] = [
         marketTrend: "Luxury",
     },
     {
+        id: "y2k_youth",
         name: "Y2K Youth",
         description: "自然青春、复古少女感",
         style: {
@@ -78,6 +82,7 @@ export const concepts: Concept[] = [
         marketTrend: "Y2K",
     },
     {
+        id: "cyber_fantasy",
         name: "Cyber Fantasy",
         description: "未来科技、强世界观路线",
         style: {
