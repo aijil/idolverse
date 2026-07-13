@@ -1,4 +1,5 @@
 import type { ComebackResult } from "./comeback";
+import type { GameDate } from "./date";
 import type { EventChoice, EventEffects } from "./eventChoice";
 
 export interface EventCondition {
@@ -40,14 +41,31 @@ export interface EventHistoryEntry {
 }
 
 export interface PendingEvent {
+    queueId: string;
     eventId: string;
-    triggeredAt: {
-        year: number;
-        month: number;
-    };
+    kind: "random" | "festival" | "collaboration";
+    priority: number;
+    triggeredAt: GameDate;
+    relatedComebackId?: string;
+    year?: number;
+}
+
+export interface CareerEventHistoryEntry {
+    eventId: string;
+    eventType: "festival" | "collaboration";
+    year: number;
+    triggeredAt: GameDate;
+    resolvedAt: GameDate;
+    choice: string;
+    result: string;
+    relatedComebackId?: string;
+    partnerId?: string;
 }
 
 export interface EventState {
     history: EventHistoryEntry[];
-    pendingEvent?: PendingEvent;
+    eventQueue: PendingEvent[];
+    careerHistory: CareerEventHistoryEntry[];
+    processedMonthKeys: string[];
+    deferredCollaborationYears: number[];
 }

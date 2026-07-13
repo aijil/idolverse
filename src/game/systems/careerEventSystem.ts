@@ -1,0 +1,400 @@
+import { collaborationPartners } from "../data/collaborationPartners";
+import type {
+    CareerEventResolution,
+    CollaborationFit,
+    CollaborationPartner,
+    CollaborationStat,
+} from "../types/careerEvent";
+import type { GameDate } from "../types/date";
+import type { CareerEventHistoryEntry, PendingEvent } from "../types/event";
+import type { GameState } from "../types/game";
+import type { ComebackHistoryEntry } from "../types/project";
+import { clamp } from "../utils/clamp";
+import { modifyStat } from "../utils/stat";
+import { updateFanState } from "./fanSystem";
+import { enqueuePendingEvent } from "./eventSystem";
+import { updatePublicState } from "./reputationSystem";
+
+const DAYS_PER_MONTH = 30;
+const MONTHS_PER_YEAR = 12;
+const FESTIVAL_EVENT_ID = "summer_festival_invitation";
+const COLLABORATION_EVENT_ID = "year_end_collaboration";
+
+function dateIndex(date: GameDate): number {
+    return date.year * MONTHS_PER_YEAR * DAYS_PER_MONTH +
+        (date.month - 1) * DAYS_PER_MONTH + date.day - 1;
+}
+
+function rangesOverlap(startA: number, endA: number, startB: number, endB: number): boolean {
+    return startA <= endB && startB <= endA;
+}
+
+function addDays(date: GameDate, days: number): GameDate {
+    const index = dateIndex(date) + days;
+    return {
+        year: Math.floor(index / (MONTHS_PER_YEAR * DAYS_PER_MONTH)),
+        month: Math.floor((index % (MONTHS_PER_YEAR * DAYS_PER_MONTH)) / DAYS_PER_MONTH) + 1,
+        day: (index % DAYS_PER_MONTH) + 1,
+    };
+}
+
+export function promotionOverlapsSummer(history: ComebackHistoryEntry): boolean {
+    const promotionStart = dateIndex(history.promotionStartedAt);
+    const promotionEnd = dateIndex(history.promotionEndsAt);
+
+    for (let year = history.promotionStartedAt.year; year <= history.promotionEndsAt.year; year += 1) {
+        const summerStart = dateIndex({ year, month: 6, day: 1 });
+        const summerEnd = dateIndex({ year, month: 8, day: 30 });
+        if (rangesOverlap(promotionStart, promotionEnd, summerStart, summerEnd)) return true;
+    }
+
+    return false;
+}
+
+export function calculateFestivalInvitationChance(history: ComebackHistoryEntry): number {
+    const stagePerformance = history.performance?.stagePerformance ?? 0;
+    const stageBonus = clamp((stagePerformance - 70) / 20 * 0.1, 0, 0.1);
+    const resultBonus = {
+        flop: 0,
+        average: 0.03,
+        success: 0.07,
+        hit: 0.1,
+    }[history.result.chartPerformance];
+
+    return Math.round(clamp(0.7 + stageBonus + resultBonus, 0.7, 0.9) * 100) / 100;
+}
+
+function hasCareerResolution(
+    state: GameState,
+    type: CareerEventHistoryEntry["eventType"],
+    predicate: (entry: CareerEventHistoryEntry) => boolean,
+): boolean {
+    return state.events.careerHistory.some(
+        (entry) => entry.eventType === type && predicate(entry),
+    );
+}
+
+function hasQueuedCareerEvent(state: GameState, queueId: string): boolean {
+    return state.events.eventQueue.some((entry) => entry.queueId === queueId);
+}
+
+export function enqueueSummerFestivalForComeback(
+    state: GameState,
+    history: ComebackHistoryEntry,
+    random: () => number = Math.random,
+): GameState {
+    const storedHistory = state.projects.comebackHistory.find(
+        (item) => item.id === history.id,
+    ) ?? history;
+    const queueId = `career:festival:${history.id}`;
+    const alreadyResolved = hasCareerResolution(
+        state,
+        "festival",
+        (entry) => entry.relatedComebackId === history.id,
+    );
+
+    if (!promotionOverlapsSummer(storedHistory) || storedHistory.festivalInvitationRolled ||
+        storedHistory.festivalEventResolved ||
+        alreadyResolved || hasQueuedCareerEvent(state, queueId)) {
+        return state;
+    }
+
+    const invited = random() < calculateFestivalInvitationChance(storedHistory);
+    const rolledState: GameState = {
+        ...state,
+        projects: {
+            ...state.projects,
+            comebackHistory: state.projects.comebackHistory.map((item) =>
+                item.id === history.id
+                    ? {
+                        ...item,
+                        festivalInvitationRolled: true,
+                        festivalInvitationReceived: invited,
+                    }
+                    : item),
+        },
+    };
+
+    if (!invited) return rolledState;
+
+    return enqueuePendingEvent(rolledState, {
+        queueId,
+        eventId: FESTIVAL_EVENT_ID,
+        kind: "festival",
+        priority: 2,
+        triggeredAt: { ...state.time.date },
+        relatedComebackId: history.id,
+        year: storedHistory.promotionEndsAt.year,
+    });
+}
+
+export function enqueueDecemberCollaboration(state: GameState): GameState {
+    const year = state.time.date.year;
+    const queueId = `career:collaboration:${year}`;
+    const alreadyResolved = hasCareerResolution(
+        state,
+        "collaboration",
+        (entry) => entry.year === year,
+    );
+
+    if (state.time.date.month !== 12 || !state.idol.creationCompleted ||
+        alreadyResolved || hasQueuedCareerEvent(state, queueId)) {
+        return state;
+    }
+
+    if (state.projects.activeComeback?.status === "promotion") {
+        if (state.events.deferredCollaborationYears.includes(year)) return state;
+        return {
+            ...state,
+            events: {
+                ...state.events,
+                deferredCollaborationYears: [...state.events.deferredCollaborationYears, year],
+            },
+        };
+    }
+
+    return enqueuePendingEvent(state, {
+        queueId,
+        eventId: COLLABORATION_EVENT_ID,
+        kind: "collaboration",
+        priority: 2,
+        triggeredAt: { ...state.time.date },
+        year,
+    });
+}
+
+export function enqueueDeferredCollaborations(state: GameState): GameState {
+    let nextState = state;
+
+    for (const year of state.events.deferredCollaborationYears) {
+        const queueId = `career:collaboration:${year}`;
+        const resolved = hasCareerResolution(
+            nextState,
+            "collaboration",
+            (entry) => entry.year === year,
+        );
+
+        if (!resolved && !hasQueuedCareerEvent(nextState, queueId)) {
+            nextState = enqueuePendingEvent(nextState, {
+                queueId,
+                eventId: COLLABORATION_EVENT_ID,
+                kind: "collaboration",
+                priority: 2,
+                triggeredAt: { ...nextState.time.date },
+                year,
+            });
+        }
+    }
+
+    return nextState;
+}
+
+function idolStat(state: GameState, stat: CollaborationStat): number {
+    return state.idol[stat];
+}
+
+function average(values: number[]): number {
+    return values.length === 0
+        ? 0
+        : values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+export function calculateCollaborationFit(
+    state: GameState,
+    partner: CollaborationPartner,
+): CollaborationFit {
+    const complement = average(partner.desiredPlayerStats.map((stat) => idolStat(state, stat)));
+    const playerCore = average([
+        state.idol.vocal,
+        state.idol.dance,
+        state.idol.rap,
+        state.idol.stagePerformance,
+        state.idol.creativity,
+    ]);
+    const identityFit = partner.compatibleIdentities.includes(state.idol.identity) ? 100 : 55;
+    const coordination = average(
+        Object.entries(partner.partnerVector).map(([stat, partnerValue]) => {
+            const playerValue = idolStat(state, stat as CollaborationStat);
+            return 100 - Math.abs(playerValue - (100 - (partnerValue ?? 0)));
+        }),
+    );
+    const fitScore = Math.round(
+        complement * 0.45 + playerCore * 0.25 + identityFit * 0.2 + coordination * 0.1,
+    );
+    const fitLabel = fitScore >= 85
+        ? "高度契合"
+        : fitScore >= 70
+            ? "良好契合"
+            : fitScore >= 55
+                ? "普通契合"
+                : "需要磨合";
+
+    return {
+        fitScore: Math.max(0, Math.min(100, fitScore)),
+        fitLabel,
+        reason: partner.fitReason,
+    };
+}
+
+function removeQueueHead(state: GameState): GameState {
+    return {
+        ...state,
+        events: {
+            ...state.events,
+            eventQueue: state.events.eventQueue.slice(1),
+        },
+    };
+}
+
+function addCareerHistory(
+    state: GameState,
+    pending: PendingEvent,
+    choice: string,
+    result: string,
+    partnerId?: string,
+    resolvedAfterDays = 0,
+): GameState {
+    const entry: CareerEventHistoryEntry = {
+        eventId: pending.eventId,
+        eventType: pending.kind === "festival" ? "festival" : "collaboration",
+        year: pending.year ?? pending.triggeredAt.year,
+        triggeredAt: { ...pending.triggeredAt },
+        resolvedAt: addDays(state.time.date, resolvedAfterDays),
+        choice,
+        result,
+        relatedComebackId: pending.relatedComebackId,
+        partnerId,
+    };
+
+    const projects = pending.kind === "festival" && pending.relatedComebackId
+        ? {
+            ...state.projects,
+            comebackHistory: state.projects.comebackHistory.map((item) =>
+                item.id === pending.relatedComebackId
+                    ? { ...item, festivalEventResolved: true }
+                    : item),
+        }
+        : state.projects;
+
+    return {
+        ...state,
+        projects,
+        events: {
+            ...state.events,
+            careerHistory: [...state.events.careerHistory, entry],
+            deferredCollaborationYears: state.events.deferredCollaborationYears.filter(
+                (year) => year !== entry.year,
+            ),
+        },
+    };
+}
+
+function resolveFestival(state: GameState, pending: PendingEvent, choiceId: string): CareerEventResolution {
+    if (choiceId === "decline") {
+        const feedback = "团队选择集中恢复并筹备后续活动。";
+        const declined = addCareerHistory(removeQueueHead(state), pending, choiceId, feedback);
+        return { state: declined, durationDays: 0, feedback };
+    }
+
+    if (choiceId !== "accept") throw new Error("音乐节选项无效");
+    const comeback = state.projects.comebackHistory.find(
+        (entry) => entry.id === pending.relatedComebackId,
+    );
+    if (!comeback) throw new Error("音乐节关联回归不存在");
+
+    const chartScore = {
+        flop: 40,
+        average: 60,
+        success: 80,
+        hit: 100,
+    }[comeback.result.chartPerformance];
+    const summerFit = ["Dance Pop", "EDM"].includes(comeback.genre) ||
+        ["Y2K Youth", "Fresh Youth"].includes(comeback.concept) ? 90 : 60;
+    const performance = comeback.performance;
+    const score = Math.round(
+        (performance?.stagePerformance ?? state.idol.stagePerformance) * 0.35 +
+        (performance?.dance ?? state.idol.dance) * 0.25 +
+        chartScore * 0.25 + summerFit * 0.15,
+    );
+    const casualFansGain = Math.round(1000 + score * 50);
+    const feedback = `音乐节舞台完成，综合表现 ${score} 分，获得新的大众关注。`;
+    const changedState: GameState = {
+        ...state,
+        idol: {
+            ...state.idol,
+            energy: modifyStat(state.idol.energy, -12),
+            stress: modifyStat(state.idol.stress, 6),
+            motivation: modifyStat(state.idol.motivation, 5),
+        },
+        fans: updateFanState(state.fans, {
+            casualFans: state.fans.casualFans + casualFansGain,
+        }),
+        public: updatePublicState(state.public, {
+            mediaAttention: modifyStat(state.public.mediaAttention, 3 + score * 0.1),
+            publicReputation: modifyStat(state.public.publicReputation, score / 25),
+        }),
+    };
+    const recorded = addCareerHistory(
+        removeQueueHead(changedState),
+        pending,
+        choiceId,
+        feedback,
+        undefined,
+        3,
+    );
+    return { state: recorded, durationDays: 3, feedback };
+}
+
+function resolveCollaboration(
+    state: GameState,
+    pending: PendingEvent,
+    choiceId: string,
+): CareerEventResolution {
+    if (choiceId === "decline") {
+        const feedback = "团队婉拒了合作邀请，将精力留给下一阶段规划。";
+        const declined = addCareerHistory(removeQueueHead(state), pending, choiceId, feedback);
+        return { state: declined, durationDays: 0, feedback };
+    }
+
+    const partner = collaborationPartners.find((item) => item.id === choiceId);
+    if (!partner) throw new Error("合作对象无效");
+    const fit = calculateCollaborationFit(state, partner);
+    const casualGain = Math.round(800 + fit.fitScore * 35);
+    const talentGain = Math.round(400 + fit.fitScore * 20);
+    const feedback = `与 ${partner.name} 的年末舞台完成，${fit.fitLabel}（${fit.fitScore}分）。`;
+    const changedState: GameState = {
+        ...state,
+        idol: {
+            ...state.idol,
+            energy: modifyStat(state.idol.energy, -15),
+            stress: modifyStat(state.idol.stress, 8),
+            motivation: modifyStat(state.idol.motivation, 6),
+        },
+        fans: updateFanState(state.fans, {
+            casualFans: state.fans.casualFans + casualGain,
+            talentFans: state.fans.talentFans + talentGain,
+        }),
+        public: updatePublicState(state.public, {
+            mediaAttention: modifyStat(state.public.mediaAttention, fit.fitScore / 12),
+            publicReputation: modifyStat(state.public.publicReputation, fit.fitScore / 30),
+        }),
+    };
+    const recorded = addCareerHistory(
+        removeQueueHead(changedState),
+        pending,
+        choiceId,
+        feedback,
+        partner.id,
+        3,
+    );
+    return { state: recorded, durationDays: 3, feedback };
+}
+
+export function resolveCareerEvent(state: GameState, choiceId: string): CareerEventResolution {
+    const pending = state.events.eventQueue[0];
+    if (!pending || pending.kind === "random") throw new Error("当前没有职业事件可处理");
+
+    return pending.kind === "festival"
+        ? resolveFestival(state, pending, choiceId)
+        : resolveCollaboration(state, pending, choiceId);
+}

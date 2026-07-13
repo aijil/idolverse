@@ -51,6 +51,9 @@ export interface ComebackHistoryEntry {
     promotionEndsAt: GameDate;
     performance?: ComebackPerformanceSnapshot;
     result: ComebackResult;
+    festivalInvitationRolled?: boolean;
+    festivalInvitationReceived?: boolean;
+    festivalEventResolved?: boolean;
 }
 
 export interface ProjectState {

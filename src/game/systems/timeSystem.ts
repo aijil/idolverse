@@ -8,6 +8,8 @@ import {
     resetMonthlyEngagement,
     settleMonthlyEngagement,
 } from "./engagementSystem";
+import { enqueueDecemberCollaboration } from "./careerEventSystem";
+import { checkMonthlyEvent } from "./eventSystem";
 
 const DAYS_PER_MONTH = 30;
 const MONTHS_PER_YEAR = 12;
@@ -42,6 +44,16 @@ export function refreshMarketTrends(
     return updatedTrends;
 }
 
+function retainRecentProcessedMonths(keys: string[], nextKey: string): string[] {
+    return [...new Set([...keys, nextKey])]
+        .sort((left, right) => {
+            const [leftYear, leftMonth] = left.split("-").map(Number);
+            const [rightYear, rightMonth] = right.split("-").map(Number);
+            return leftYear * 12 + leftMonth - (rightYear * 12 + rightMonth);
+        })
+        .slice(-24);
+}
+
 function nextDate(date: GameDate): GameDate {
     if (date.day < DAYS_PER_MONTH) {
         return { ...date, day: date.day + 1 };
@@ -54,11 +66,14 @@ function nextDate(date: GameDate): GameDate {
     return { year: date.year + 1, month: 1, day: 1 };
 }
 
-function applyMonthlyBoundary(
+export function processMonthBoundary(
     state: GameState,
     random: () => number,
     options: AdvanceTimeOptions,
 ): GameState {
+    const periodKey = `${state.time.date.year}-${String(state.time.date.month).padStart(2, "0")}`;
+    if (state.events.processedMonthKeys.includes(periodKey)) return state;
+
     const engagementResetState = resetMonthlyCounters(state);
     const resetState = options.monthlyReset
         ? options.monthlyReset(engagementResetState)
@@ -70,7 +85,7 @@ function applyMonthlyBoundary(
         (entry) => entry.releasedAt.year === resetState.time.date.year,
     ).length;
 
-    return {
+    const settledState: GameState = {
         ...resetState,
         time: {
             ...resetState.time,
@@ -97,6 +112,20 @@ function applyMonthlyBoundary(
                 marketTrend: refreshMarketTrends(resetState.world.marketTrend, random),
             }
             : resetState.world,
+    };
+
+    const seasonalState = enqueueDecemberCollaboration(settledState);
+    const randomEventState = checkMonthlyEvent(seasonalState, random).state;
+
+    return {
+        ...randomEventState,
+        events: {
+            ...randomEventState.events,
+            processedMonthKeys: retainRecentProcessedMonths(
+                randomEventState.events.processedMonthKeys,
+                periodKey,
+            ),
+        },
     };
 }
 
@@ -127,7 +156,7 @@ export function advanceDays(
         advancedState = advanceActiveProjectOneDay(advancedState);
 
         if (entersNewMonth) {
-            advancedState = applyMonthlyBoundary(advancedState, random, options);
+            advancedState = processMonthBoundary(advancedState, random, options);
         }
     }
 

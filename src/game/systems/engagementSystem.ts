@@ -16,7 +16,7 @@ export function getEngagementPeriodKey(date: GameDate): string {
 }
 
 export function canPublishSocialPost(state: GameState): EngagementAvailability {
-    if (state.events.pendingEvent) {
+    if (state.events.eventQueue.length > 0) {
         return { allowed: false, reason: "请先处理当前突发事件。" };
     }
 

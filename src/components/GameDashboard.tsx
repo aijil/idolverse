@@ -26,6 +26,7 @@ function GameDashboard() {
         releaseComeback,
         completePromotion,
         lastProjectMessage,
+        lastCareerEventMessage,
     } = useGame();
     const [showSocialStudio, setShowSocialStudio] = useState(false);
     const [showFanTalk, setShowFanTalk] = useState(false);
@@ -37,7 +38,7 @@ function GameDashboard() {
     const comebackStatus = getComebackLifecycleStatus(state);
     const promotionLocked = activeComeback?.status === "promotion";
 
-    if (state.events.pendingEvent) {
+    if (state.events.eventQueue.length > 0) {
         return <EventCenter />;
     }
 
@@ -105,7 +106,14 @@ function GameDashboard() {
             <p>Luxury：{world.marketTrend.Luxury}</p>
 
             <h3>最近世界事件</h3>
-            {state.events.history.length === 0 ? (
+            {lastCareerEventMessage && <p aria-live="polite">{lastCareerEventMessage}</p>}
+            {state.events.careerHistory.slice(-2).reverse().map((event) => (
+                <article key={`${event.eventType}-${event.year}-${event.relatedComebackId ?? event.partnerId ?? event.choice}`}>
+                    <strong>{event.year}年 · {event.eventType === "festival" ? "夏日音乐节" : "年末合作舞台"}</strong>
+                    <p>{event.result}</p>
+                </article>
+            ))}
+            {state.events.history.length === 0 && state.events.careerHistory.length === 0 ? (
                 <p>目前没有特别事件。</p>
             ) : (
                 state.events.history.slice(-3).reverse().map((event) => (

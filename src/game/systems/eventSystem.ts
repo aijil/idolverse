@@ -1,5 +1,5 @@
 import { events } from "../data/events";
-import type { EventHistoryEntry, GameEvent } from "../types/event";
+import type { EventHistoryEntry, GameEvent, PendingEvent } from "../types/event";
 import type { EventChoice, EventEffects } from "../types/eventChoice";
 import type { GameState } from "../types/game";
 import { clamp } from "../utils/clamp";
@@ -160,58 +160,82 @@ function applyEffects(state: GameState, effects: EventEffects): GameState {
     };
 }
 
-function completePassiveEvent(state: GameState, event: GameEvent): GameState {
+function completePassiveEvent(state: GameState, event: GameEvent, pending: PendingEvent): GameState {
     const changedState = applyEffects(state, event.effects);
     const historyEntry: EventHistoryEntry = {
         eventId: event.id,
         title: event.title,
-        year: state.time.currentYear,
-        month: state.time.currentMonth,
+        year: pending.triggeredAt.year,
+        month: pending.triggeredAt.month,
         impact: event.impact,
     };
 
     return {
         ...changedState,
         events: {
-            history: [...state.events.history, historyEntry],
+            ...changedState.events,
+            history: [...changedState.events.history, historyEntry],
+            eventQueue: changedState.events.eventQueue.slice(1),
+        },
+    };
+}
+
+export function enqueuePendingEvent(state: GameState, pending: PendingEvent): GameState {
+    if (state.events.eventQueue.some((item) => item.queueId === pending.queueId)) return state;
+
+    return {
+        ...state,
+        events: {
+            ...state.events,
+            eventQueue: [...state.events.eventQueue, pending]
+                .sort((left, right) => left.priority - right.priority),
         },
     };
 }
 
 function triggerEvent(state: GameState, event: GameEvent): GameState {
-    if (event.interaction === "choice") {
-        return {
-            ...state,
-            events: {
-                ...state.events,
-                pendingEvent: {
-                    eventId: event.id,
-                    triggeredAt: {
-                        year: state.time.currentYear,
-                        month: state.time.currentMonth,
-                    },
-                },
-            },
-        };
-    }
-
-    return completePassiveEvent(state, event);
+    return enqueuePendingEvent(state, {
+        queueId: `random:${event.id}:${state.time.date.year}-${state.time.date.month}`,
+        eventId: event.id,
+        kind: "random",
+        priority: 3,
+        triggeredAt: { ...state.time.date },
+    });
 }
 
 function eligibleEvents(state: GameState, scope: GameEvent["scope"]): GameEvent[] {
-    if (state.events.pendingEvent) return [];
-
     return events.filter(
         (event) =>
             event.scope === scope &&
             meetsConditions(state, event) &&
-            isOffCooldown(state, event),
+            isOffCooldown(state, event) &&
+            !state.events.eventQueue.some(
+                (pending) => pending.kind === "random" && pending.eventId === event.id,
+            ),
     );
 }
 
 export function getPendingEvent(state: GameState): GameEvent | null {
-    const pending = state.events.pendingEvent;
-    return pending ? events.find((event) => event.id === pending.eventId) ?? null : null;
+    const pending = state.events.eventQueue[0];
+    return pending?.kind === "random"
+        ? events.find((event) => event.id === pending.eventId) ?? null
+        : null;
+}
+
+export function getPendingEventEntry(state: GameState): PendingEvent | undefined {
+    return state.events.eventQueue[0];
+}
+
+export function resolvePassiveEvent(state: GameState, eventId: string): GameState {
+    const pending = state.events.eventQueue[0];
+    const event = events.find((item) => item.id === eventId);
+
+    if (!pending || pending.kind !== "random" || pending.eventId !== eventId ||
+        !event || event.interaction !== "passive") {
+        throw new Error("待确认事件无效");
+    }
+
+    return completePassiveEvent(state, event, pending);
 }
 
 export function resolveEventChoice(
@@ -219,11 +243,11 @@ export function resolveEventChoice(
     eventId: string,
     choiceId: string,
 ): EventChoiceResult {
-    const pending = state.events.pendingEvent;
+    const pending = state.events.eventQueue[0];
     const event = events.find((item) => item.id === eventId);
     const choice = event?.choices?.find((item) => item.id === choiceId);
 
-    if (!pending || pending.eventId !== eventId || !event || !choice) {
+    if (!pending || pending.kind !== "random" || pending.eventId !== eventId || !event || !choice) {
         throw new Error("待处理事件或选项无效");
     }
 
@@ -243,7 +267,9 @@ export function resolveEventChoice(
         state: {
             ...changedState,
             events: {
-                history: [...state.events.history, historyEntry],
+                ...changedState.events,
+                history: [...changedState.events.history, historyEntry],
+                eventQueue: changedState.events.eventQueue.slice(1),
             },
         },
         event,
@@ -293,7 +319,6 @@ export function checkReleaseEvents(
     const appliedEvents: GameEvent[] = [];
 
     for (const event of triggered) {
-        if (event.interaction === "choice" && nextState.events.pendingEvent) continue;
         nextState = triggerEvent(nextState, event);
         appliedEvents.push(event);
     }

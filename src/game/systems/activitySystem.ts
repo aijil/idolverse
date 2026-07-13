@@ -46,7 +46,7 @@ export function executeActivity(
     activity: Activity,
     random: () => number = Math.random,
 ): ActivityExecution {
-    if (state.events.pendingEvent) {
+    if (state.events.eventQueue.length > 0) {
         return {
             state,
             result: {

@@ -86,5 +86,9 @@ export const initialGameState: GameState = {
     },
     events: {
         history: [],
+        eventQueue: [],
+        careerHistory: [],
+        processedMonthKeys: [],
+        deferredCollaborationYears: [],
     },
 };

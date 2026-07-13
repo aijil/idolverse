@@ -11,7 +11,7 @@ import type { TimeState } from "./types/time";
 import type { WorldState } from "./types/world";
 import type { ActionResult, GameAction } from "./types/action";
 import { executeActionWithResult } from "./systems/actionSystem";
-import { advanceMonth } from "./systems/timeSystem";
+import { advanceDays, advanceMonth } from "./systems/timeSystem";
 import type { SocialAction, SocialResult } from "./types/social";
 import { executeSocialAction as runSocialAction } from "./systems/socialSystem";
 import type {
@@ -26,10 +26,11 @@ import type {
 } from "./systems/comebackSystem";
 import type { ComebackResult } from "./types/comeback";
 import {
-    checkMonthlyEvent,
     checkReleaseEvents,
+    resolvePassiveEvent as applyPassiveEvent,
     resolveEventChoice as applyEventChoice,
 } from "./systems/eventSystem";
+import { resolveCareerEvent as applyCareerEvent } from "./systems/careerEventSystem";
 import type { Activity, ActivityResult } from "./types/activity";
 import { executeActivity as runActivity } from "./systems/activitySystem";
 import {
@@ -66,6 +67,9 @@ interface GameContextType {
     completePromotion: () => void;
     lastReleaseResult: ComebackResult | null;
     resolveEventChoice: (eventId: string, choiceId: string) => void;
+    acknowledgeEvent: (eventId: string) => void;
+    resolveCareerEvent: (choiceId: string) => void;
+    lastCareerEventMessage: string | null;
     executeActivity: (activity: Activity) => void;
     lastActivityResult: ActivityResult | null;
 }
@@ -85,6 +89,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const [lastProjectMessage, setLastProjectMessage] = useState<string | null>(null);
     const [lastActivityResult, setLastActivityResult] =
         useState<ActivityResult | null>(null);
+    const [lastCareerEventMessage, setLastCareerEventMessage] =
+        useState<string | null>(null);
 
     function updateState(nextState: SetStateAction<GameState>) {
         setState(nextState);
@@ -116,7 +122,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         updateSlice("time", nextTime);
 
     function executeAction(action: GameAction) {
-        if (state.events.pendingEvent) return;
+        if (state.events.eventQueue.length > 0) return;
         const execution = executeActionWithResult(state, action);
         setLastActionResult(execution.result);
 
@@ -132,7 +138,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
                 // 行动本身已经结算本月体力与压力，避免重复恢复。
                 applyNaturalRecovery: false,
             });
-            advancedState = checkMonthlyEvent(advancedState).state;
         }
 
         setState(advancedState);
@@ -188,7 +193,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setLastProjectMessage(execution.message);
         if (!execution.success || !execution.result) return;
         setLastReleaseResult(execution.result);
-        setState(checkMonthlyEvent(execution.state).state);
+        setState(execution.state);
     }
 
     function resolveEventChoice(eventId: string, choiceId: string) {
@@ -196,22 +201,30 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setState(resolution.state);
     }
 
+    function acknowledgeEvent(eventId: string) {
+        setState(applyPassiveEvent(state, eventId));
+    }
+
+    function resolveCareerEvent(choiceId: string) {
+        const resolution = applyCareerEvent(state, choiceId);
+        const nextState = resolution.durationDays > 0
+            ? advanceDays(resolution.state, resolution.durationDays, Math.random, {
+                applyNaturalRecovery: false,
+            })
+            : resolution.state;
+        setLastCareerEventMessage(resolution.feedback);
+        setState(nextState);
+    }
+
     function executeActivity(activity: Activity) {
-        if (state.events.pendingEvent) return;
+        if (state.events.eventQueue.length > 0) return;
 
         const execution = runActivity(state, activity);
         setLastActivityResult(execution.result);
 
         if (!execution.result.success) return;
 
-        const crossedMonth =
-            execution.state.time.currentYear !== state.time.currentYear ||
-            execution.state.time.currentMonth !== state.time.currentMonth;
-        setState(
-            crossedMonth
-                ? checkMonthlyEvent(execution.state).state
-                : execution.state,
-        );
+        setState(execution.state);
     }
 
     return (
@@ -241,6 +254,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
                 completePromotion,
                 lastReleaseResult,
                 resolveEventChoice,
+                acknowledgeEvent,
+                resolveCareerEvent,
+                lastCareerEventMessage,
                 executeActivity,
                 lastActivityResult,
             }}

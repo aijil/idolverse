@@ -18,7 +18,7 @@ return (
 
 <GameDashboard/>
 
-{!state.events.pendingEvent && <>
+{state.events.eventQueue.length === 0 && <>
 
 <hr/>
 

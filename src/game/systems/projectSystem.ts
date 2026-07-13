@@ -22,6 +22,10 @@ import {
     releaseComeback,
     settlePromotionPeriod,
 } from "./releaseSystem";
+import {
+    enqueueDeferredCollaborations,
+    enqueueSummerFestivalForComeback,
+} from "./careerEventSystem";
 
 const DAYS_PER_MONTH = 30;
 const MONTHS_PER_YEAR = 12;
@@ -126,7 +130,7 @@ export function getCurrentYearComebackCount(state: GameState): number {
 }
 
 export function canStartComeback(state: GameState): ComebackAvailability {
-    if (state.events.pendingEvent) {
+    if (state.events.eventQueue.length > 0) {
         return { allowed: false, reason: "请先处理突发事件" };
     }
 
@@ -273,7 +277,7 @@ export function executeRecordingMv(
     state: GameState,
     random: () => number = Math.random,
 ): ProjectExecution {
-    if (state.events.pendingEvent) return failure(state, "请先处理当前突发事件");
+    if (state.events.eventQueue.length > 0) return failure(state, "请先处理当前突发事件");
     const project = state.projects.activeComeback;
     if (project?.status !== "recording_mv") {
         return failure(state, "当前没有待执行的录音与 MV 拍摄任务");
@@ -312,7 +316,7 @@ export function executeFinalPreparation(
     state: GameState,
     random: () => number = Math.random,
 ): ProjectExecution {
-    if (state.events.pendingEvent) return failure(state, "请先处理当前突发事件");
+    if (state.events.eventQueue.length > 0) return failure(state, "请先处理当前突发事件");
     const project = state.projects.activeComeback;
     if (project?.status !== "final_preparation") {
         return failure(state, "当前没有待完成的回归收尾任务");
@@ -343,7 +347,7 @@ export function executeFinalPreparation(
 }
 
 export function executeRelease(state: GameState): ProjectExecution {
-    if (state.events.pendingEvent) return failure(state, "请先处理当前突发事件");
+    if (state.events.eventQueue.length > 0) return failure(state, "请先处理当前突发事件");
     const project = state.projects.activeComeback;
     if (project?.status !== "ready_to_release") {
         return failure(state, "当前作品尚未准备好发行");
@@ -380,7 +384,7 @@ export function executePromotion(
     state: GameState,
     random: () => number = Math.random,
 ): ProjectExecution {
-    if (state.events.pendingEvent) return failure(state, "请先处理当前突发事件");
+    if (state.events.eventQueue.length > 0) return failure(state, "请先处理当前突发事件");
     const project = state.projects.activeComeback;
     if (project?.status !== "promotion" || !project.result || !project.releasedAt ||
         !project.promotionStartedAt || !project.promotionEndsAt) {
@@ -419,8 +423,7 @@ export function executePromotion(
         (entry) => entry.releasedAt.year === settlement.state.time.date.year,
     ).length;
 
-    return {
-        state: {
+    const completedState: GameState = {
             ...settlement.state,
             time: {
                 ...settlement.state.time,
@@ -429,7 +432,12 @@ export function executePromotion(
             projects: {
                 comebackHistory: nextHistory,
             },
-        },
+        };
+    const festivalState = enqueueSummerFestivalForComeback(completedState, history, random);
+    const careerEventState = enqueueDeferredCollaborations(festivalState);
+
+    return {
+        state: careerEventState,
         success: true,
         message: "30 天打歌宣传期完成，本次回归已写入历史。",
         result: history.result,

@@ -38,7 +38,7 @@ export function executeFanInteraction(
     interaction: FanInteraction,
     option: FanOption,
 ): FanInteractionExecution {
-    if (state.events.pendingEvent || state.projects.activeComeback?.status === "promotion") {
+    if (state.events.eventQueue.length > 0 || state.projects.activeComeback?.status === "promotion") {
         return {
             state,
             result: {
@@ -46,7 +46,7 @@ export function executeFanInteraction(
                 interactionId: interaction.id,
                 selectedText: option.text,
                 changes: [],
-                reaction: state.events.pendingEvent
+                reaction: state.events.eventQueue.length > 0
                     ? "请先处理当前突发事件。"
                     : "打歌宣传期内暂时无法进行粉丝聊天。",
                 rewardMultiplier: 0,

@@ -23,7 +23,7 @@ function FanTalk({ onBack }: FanTalkProps) {
         ? lastFanInteractionResult
         : null;
     const interactionLocked =
-        Boolean(state.events.pendingEvent) ||
+            state.events.eventQueue.length > 0 ||
         state.projects.activeComeback?.status === "promotion";
 
     return (
