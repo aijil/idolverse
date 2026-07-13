@@ -6,6 +6,7 @@ import type { FanState } from "../types/fan";
 import type { GameState } from "../types/game";
 import { clamp } from "../utils/clamp";
 import { modifyStat } from "../utils/stat";
+import { settleReservedFunds } from "./resourceSystem";
 import { evaluateComebackPlan } from "./comebackSystem";
 
 export interface ReleaseExecution {
@@ -186,7 +187,10 @@ export function releaseComeback(state: GameState): ReleaseExecution {
         chartPerformance === "average" ? 2 : -5;
     const supportChange =
         chartPerformance === "hit" ? 8 : chartPerformance === "flop" ? -5 : 2;
-    const revenue = Math.round(salesScore * 1000);
+    const settledResources = settleReservedFunds(
+        state.resources,
+        project.reservedMarketingBudget,
+    );
     const result: ComebackResult = {
         musicScore,
         salesScore,
@@ -211,17 +215,10 @@ export function releaseComeback(state: GameState): ReleaseExecution {
                 controversy: state.public.controversy,
             },
             resources: {
-                ...state.resources,
-                money: Math.max(
-                    0,
-                    state.resources.money - project.marketingBudget + revenue,
-                ),
+                ...settledResources,
+                money: settledResources.money,
                 productionQuality: modifyStat(state.resources.productionQuality, -10),
                 companySupport: modifyStat(state.resources.companySupport, supportChange),
-            },
-            time: {
-                ...state.time,
-                comebackCount: state.time.comebackCount + 1,
             },
             projects: {
                 ...state.projects,
@@ -230,6 +227,7 @@ export function releaseComeback(state: GameState): ReleaseExecution {
                     status: "promotion",
                     releasedAt: { ...state.time.date },
                     promotionStartedAt: { ...state.time.date },
+                    reservedMarketingBudget: 0,
                     result,
                 },
             },
@@ -259,6 +257,10 @@ export function settlePromotionPeriod(state: GameState): PromotionSettlement {
                 publicReputation: promotion.reputation,
                 mediaAttention: promotion.attention,
                 controversy: promotion.controversy,
+            },
+            resources: {
+                ...state.resources,
+                money: state.resources.money + Math.round(project.result.salesScore * 1000),
             },
             projects: {
                 ...state.projects,

@@ -8,12 +8,13 @@ type NumericKey<State> = {
 }[keyof State];
 
 type NumericEffects<State> = Partial<Record<NumericKey<State>, number>>;
+type EventResourceState = Omit<ResourceState, "reservedFunds">;
 
 export interface EventEffects {
     idol?: NumericEffects<IdolState>;
     fans?: NumericEffects<FanState>;
     public?: NumericEffects<PublicState>;
-    resources?: NumericEffects<ResourceState>;
+    resources?: NumericEffects<EventResourceState>;
 }
 
 export interface EventChoice {

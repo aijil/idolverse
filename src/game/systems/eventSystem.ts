@@ -6,6 +6,7 @@ import { clamp } from "../utils/clamp";
 import { modifyStat } from "../utils/stat";
 import { updateFanState } from "./fanSystem";
 import { updatePublicState } from "./reputationSystem";
+import { normalizeResourceState } from "./resourceSystem";
 
 const MONTHLY_EVENT_CHANCE = 0.3;
 const MAX_RELEASE_EVENTS = 2;
@@ -155,13 +156,7 @@ function applyEffects(state: GameState, effects: EventEffects): GameState {
         idol: applyNumberChanges(state.idol, effects.idol, 100),
         fans: updateFanState(state.fans, rawFans),
         public: updatePublicState(state.public, rawPublic),
-        resources: {
-            money: Math.max(0, rawResources.money),
-            trainingResource: clamp(rawResources.trainingResource, 0, 100),
-            productionQuality: clamp(rawResources.productionQuality, 0, 100),
-            companySupport: clamp(rawResources.companySupport, 0, 100),
-            brandValue: clamp(rawResources.brandValue, 0, 100),
-        },
+        resources: normalizeResourceState(rawResources),
     };
 }
 

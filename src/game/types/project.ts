@@ -27,6 +27,7 @@ export interface ComebackProject {
     visualConcept: string;
     productionQuality: number;
     marketingBudget: number;
+    reservedMarketingBudget: number;
     expectedScore: number;
     startedAt: GameDate;
     stageEndsAt?: GameDate;

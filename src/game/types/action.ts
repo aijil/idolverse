@@ -8,6 +8,7 @@ type NumericKey<State> = {
 }[keyof State];
 
 type NumericEffects<State> = Partial<Record<NumericKey<State>, number>>;
+type SpendableResourceState = Omit<ResourceState, "reservedFunds">;
 
 export interface GameAction {
     id: string;
@@ -26,7 +27,7 @@ export interface GameAction {
         idol?: NumericEffects<IdolState>;
         fans?: NumericEffects<FanState>;
         public?: NumericEffects<PublicState>;
-        resources?: NumericEffects<ResourceState>;
+        resources?: NumericEffects<SpendableResourceState>;
     };
     system?: "training";
 }

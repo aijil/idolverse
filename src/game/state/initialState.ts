@@ -46,6 +46,7 @@ export const initialGameState: GameState = {
     },
     resources: {
         money: 100000,
+        reservedFunds: 0,
         trainingResource: 50,
         productionQuality: 50,
         companySupport: 50,

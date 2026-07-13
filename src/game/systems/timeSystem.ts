@@ -61,9 +61,16 @@ function applyMonthlyBoundary(
     const marketChanges = random() < MARKET_REFRESH_CHANCE;
     const entersNewYear = resetState.time.date.month === 1;
     const applyNaturalRecovery = options.applyNaturalRecovery ?? true;
+    const currentYearComebackCount = resetState.projects.comebackHistory.filter(
+        (entry) => entry.releasedAt.year === resetState.time.date.year,
+    ).length;
 
     return {
         ...resetState,
+        time: {
+            ...resetState.time,
+            comebackCount: currentYearComebackCount,
+        },
         idol: {
             ...resetState.idol,
             energy: applyNaturalRecovery

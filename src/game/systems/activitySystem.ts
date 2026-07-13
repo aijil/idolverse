@@ -4,12 +4,11 @@ import type {
     ActivityResult,
 } from "../types/activity";
 import type { GameState } from "../types/game";
-import type { ResourceState } from "../types/resource";
-import { clamp } from "../utils/clamp";
 import { modifyStat } from "../utils/stat";
 import { updateFanState } from "./fanSystem";
 import { applyGrowth } from "./growthSystem";
 import { updatePublicState } from "./reputationSystem";
+import { normalizeResourceState } from "./resourceSystem";
 import { advanceDays } from "./timeSystem";
 
 export interface ActivityExecution {
@@ -40,16 +39,6 @@ function addChanges<State extends object>(
     }
 
     return next;
-}
-
-function normalizeResources(resources: ResourceState): ResourceState {
-    return {
-        money: Math.max(0, resources.money),
-        trainingResource: clamp(resources.trainingResource, 0, 100),
-        productionQuality: clamp(resources.productionQuality, 0, 100),
-        companySupport: clamp(resources.companySupport, 0, 100),
-        brandValue: clamp(resources.brandValue, 0, 100),
-    };
 }
 
 export function executeActivity(
@@ -129,7 +118,7 @@ export function executeActivity(
     );
     const nextFans = updateFanState(rawFans, {});
     const nextPublic = updatePublicState(rawPublic, {});
-    const nextResources = normalizeResources(rawResources);
+    const nextResources = normalizeResourceState(rawResources);
     const changedState: GameState = {
         ...state,
         idol: nextIdol,

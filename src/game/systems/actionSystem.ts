@@ -3,8 +3,11 @@ import { updatePublicState } from "./reputationSystem";
 import { calculateTraining, trainings } from "./trainingSystem";
 import type { ActionResult, GameAction } from "../types/action";
 import type { GameState } from "../types/game";
-import { clamp } from "../utils/clamp";
 import { modifyStat } from "../utils/stat";
+import {
+    getAvailableFunds,
+    normalizeResourceState,
+} from "./resourceSystem";
 
 export interface ActionExecution {
     state: GameState;
@@ -81,7 +84,9 @@ export function canExecuteAction(state: GameState, action: GameAction): boolean 
         (action.requirement?.energy !== undefined &&
             state.idol.energy < action.requirement.energy) ||
         (action.requirement?.money !== undefined &&
-            state.resources.money < action.requirement.money)
+            getAvailableFunds(state.resources) < action.requirement.money) ||
+        ((action.cost?.money ?? 0) < 0 &&
+            getAvailableFunds(state.resources) < -(action.cost?.money ?? 0))
     );
 }
 
@@ -95,7 +100,7 @@ export function executeActionWithResult(
     }
 
     if (action.requirement?.money !== undefined &&
-        state.resources.money < action.requirement.money) {
+        getAvailableFunds(state.resources) < action.requirement.money) {
         return failure(action, "资金不足，暂时无法安排这项行动。", state);
     }
 
@@ -115,6 +120,25 @@ export function executeActionWithResult(
             ? "体力不足影响了训练效率，建议下个月优先休息。"
             : "你的舞台表现正在形成个人特色。";
     } else {
+        const companySupportMultiplier = 0.5 + state.resources.companySupport / 100;
+        const supportedResourceEffects = action.effects.resources
+            ? Object.fromEntries(
+                Object.entries(action.effects.resources).map(([key, change]) => [
+                    key,
+                    change > 0 ? change * companySupportMultiplier : change,
+                ]),
+            )
+            : undefined;
+        const totalMoneyChange =
+            (action.cost?.money ?? 0) +
+            (typeof supportedResourceEffects?.money === "number"
+                ? supportedResourceEffects.money
+                : 0);
+
+        if (totalMoneyChange < 0 && getAvailableFunds(state.resources) < -totalMoneyChange) {
+            return failure(action, "可用资金不足，冻结的项目预算不能用于本次行动。", state);
+        }
+
         const idolWithCost = {
             ...state.idol,
             energy: modifyStat(state.idol.energy, action.cost?.energy ?? 0),
@@ -126,15 +150,6 @@ export function executeActionWithResult(
         const nextIdol = applyNumberChanges(idolWithCost, action.effects.idol, 0, 100);
         const rawFans = applyNumberChanges(state.fans, action.effects.fans, 0, Number.MAX_SAFE_INTEGER);
         const rawPublic = applyNumberChanges(state.public, action.effects.public, 0, 100);
-        const companySupportMultiplier = 0.5 + state.resources.companySupport / 100;
-        const supportedResourceEffects = action.effects.resources
-            ? Object.fromEntries(
-                Object.entries(action.effects.resources).map(([key, change]) => [
-                    key,
-                    change > 0 ? change * companySupportMultiplier : change,
-                ]),
-            )
-            : undefined;
         const rawResources = applyNumberChanges(
             resourcesWithCost,
             supportedResourceEffects,
@@ -147,13 +162,7 @@ export function executeActionWithResult(
             idol: nextIdol,
             fans: updateFanState(state.fans, rawFans),
             public: updatePublicState(state.public, rawPublic),
-            resources: {
-                money: Math.max(0, rawResources.money),
-                trainingResource: clamp(rawResources.trainingResource, 0, 100),
-                productionQuality: clamp(rawResources.productionQuality, 0, 100),
-                companySupport: clamp(rawResources.companySupport, 0, 100),
-                brandValue: clamp(rawResources.brandValue, 0, 100),
-            },
+            resources: normalizeResourceState(rawResources),
         };
     }
 

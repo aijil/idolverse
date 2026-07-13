@@ -9,7 +9,7 @@ export interface ActivityEffects {
     idol?: Partial<Record<ActivityIdolEffectStat, number>>;
     fans?: Partial<Record<keyof FanState, number>>;
     public?: Partial<Record<keyof PublicState, number>>;
-    resources?: Partial<Record<keyof ResourceState, number>>;
+    resources?: Partial<Record<Exclude<keyof ResourceState, "reservedFunds">, number>>;
 }
 
 export interface Activity {

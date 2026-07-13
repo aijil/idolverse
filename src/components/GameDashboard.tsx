@@ -9,8 +9,10 @@ import ActivityStudio from "./ActivityStudio";
 import {
     canStartComeback,
     getComebackLifecycleStatus,
-    releasesInYear,
+    getCurrentYearComebackCount,
 } from "../game/systems/projectSystem";
+import { getAvailableFunds } from "../game/systems/resourceSystem";
+import ReleaseResult from "./ReleaseResult";
 
 const DEV_MODE = false;
 
@@ -63,7 +65,7 @@ function GameDashboard() {
             <p>生涯第 {idol.careerYear} 年</p>
             <p>当前回归阶段：{comebackStatus}</p>
             <p>
-                本年度已发行：{releasesInYear(state, time.date.year)} / 3
+                本年度已发行：{getCurrentYearComebackCount(state)} / 3
             </p>
 
             <h3>你的偶像</h3>
@@ -91,6 +93,8 @@ function GameDashboard() {
 
             <h3>公司资源</h3>
             <p>资金：{Math.round(resources.money).toLocaleString()}</p>
+            <p>冻结资金：{Math.round(resources.reservedFunds).toLocaleString()}</p>
+            <p>可用资金：{Math.round(getAvailableFunds(resources)).toLocaleString()}</p>
             <p>训练资源：{Math.round(resources.trainingResource)}</p>
             <p>制作质量：{Math.round(resources.productionQuality)}</p>
             <p>公司支持：{Math.round(resources.companySupport)}</p>
@@ -200,17 +204,7 @@ function GameDashboard() {
 
             {state.projects.comebackHistory.length > 0 && (
                 <section>
-                    <h3>最近一次回归</h3>
-                    {state.projects.comebackHistory.slice(-1).map((entry) => (
-                        <div key={entry.id}>
-                            <p>{entry.concept} · {entry.genre}</p>
-                            <p>成绩：{entry.result.chartPerformance}</p>
-                            <p>
-                                完成日期：{entry.completedAt.year}年
-                                {entry.completedAt.month}月{entry.completedAt.day}日
-                            </p>
-                        </div>
-                    ))}
+                    <ReleaseResult />
                 </section>
             )}
 

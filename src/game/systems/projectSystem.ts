@@ -12,6 +12,11 @@ import type {
     ComebackProjectStatus,
 } from "../types/project";
 import { clamp } from "../utils/clamp";
+import {
+    getAvailableFunds,
+    releaseReservedFunds,
+    reserveFunds,
+} from "./resourceSystem";
 import { advanceDays } from "./timeSystem";
 import {
     releaseComeback,
@@ -20,7 +25,7 @@ import {
 
 const DAYS_PER_MONTH = 30;
 const MONTHS_PER_YEAR = 12;
-export const MIN_COMEBACK_FUNDS = 20000;
+export const MIN_COMEBACK_AVAILABLE_FUNDS = 20;
 export const MAX_YEARLY_COMEBACKS = 3;
 
 export const COMEBACK_TASK_RULES = {
@@ -116,6 +121,10 @@ export function releasesInYear(state: GameState, year: number): number {
     ).length;
 }
 
+export function getCurrentYearComebackCount(state: GameState): number {
+    return releasesInYear(state, state.time.date.year);
+}
+
 export function canStartComeback(state: GameState): ComebackAvailability {
     if (state.events.pendingEvent) {
         return { allowed: false, reason: "请先处理突发事件" };
@@ -138,11 +147,11 @@ export function canStartComeback(state: GameState): ComebackAvailability {
         return { allowed: false, reason: "请先完成偶像定位创建" };
     }
 
-    if (releasesInYear(state, state.time.date.year) >= MAX_YEARLY_COMEBACKS) {
+    if (getCurrentYearComebackCount(state) >= MAX_YEARLY_COMEBACKS) {
         return { allowed: false, reason: "本年度已完成 3 次回归" };
     }
 
-    if (state.resources.money < MIN_COMEBACK_FUNDS) {
+    if (getAvailableFunds(state.resources) < MIN_COMEBACK_AVAILABLE_FUNDS) {
         return { allowed: false, reason: "制作资金不足" };
     }
 
@@ -156,14 +165,20 @@ export function startComebackProject(
 ): ProjectExecution {
     const availability = canStartComeback(state);
     if (!availability.allowed) return failure(state, availability.reason);
-    if (selection.marketingBudget > state.resources.money) {
+    if (selection.marketingBudget > getAvailableFunds(state.resources)) {
         return failure(state, "营销预算超过当前可用资金");
     }
 
     const evaluation = evaluateComebackPlan(state, selection);
+    const reservedResources = reserveFunds(
+        state.resources,
+        selection.marketingBudget,
+    );
+    if (!reservedResources) return failure(state, "营销预算冻结失败");
     const projectId = `comeback-${state.time.totalDays}-${state.projects.comebackHistory.length + 1}`;
     const planningState: GameState = {
         ...state,
+        resources: reservedResources,
         projects: {
             ...state.projects,
             activeComeback: {
@@ -175,6 +190,7 @@ export function startComebackProject(
                 visualConcept: selection.visualConcept.name,
                 productionQuality: state.resources.productionQuality,
                 marketingBudget: Math.max(0, selection.marketingBudget),
+                reservedMarketingBudget: Math.max(0, selection.marketingBudget),
                 expectedScore: evaluation.expectedScore,
                 startedAt: copyDate(state.time.date),
             },
@@ -210,6 +226,26 @@ export function startComebackProject(
         success: true,
         message: "企划确认完成，歌曲与 MV 已进入后台制作。",
         evaluation,
+    };
+}
+
+export function releaseProjectReservation(state: GameState): GameState {
+    const project = state.projects.activeComeback;
+    if (!project || project.reservedMarketingBudget === 0) return state;
+
+    return {
+        ...state,
+        resources: releaseReservedFunds(
+            state.resources,
+            project.reservedMarketingBudget,
+        ),
+        projects: {
+            ...state.projects,
+            activeComeback: {
+                ...project,
+                reservedMarketingBudget: 0,
+            },
+        },
     };
 }
 
@@ -378,12 +414,20 @@ export function executePromotion(
         performance: settledProject.performance,
         result: settledProject.result,
     };
+    const nextHistory = [...settlement.state.projects.comebackHistory, history];
+    const currentYearCount = nextHistory.filter(
+        (entry) => entry.releasedAt.year === settlement.state.time.date.year,
+    ).length;
 
     return {
         state: {
             ...settlement.state,
+            time: {
+                ...settlement.state.time,
+                comebackCount: currentYearCount,
+            },
             projects: {
-                comebackHistory: [...settlement.state.projects.comebackHistory, history],
+                comebackHistory: nextHistory,
             },
         },
         success: true,

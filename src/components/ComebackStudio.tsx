@@ -3,6 +3,7 @@ import { concepts } from "../game/comeback";
 import { visualConcepts } from "../game/data/visualConcepts";
 import { useGame } from "../game/GameContext";
 import { canStartComeback } from "../game/systems/projectSystem";
+import { getAvailableFunds } from "../game/systems/resourceSystem";
 import { genres } from "../game/song";
 
 interface ComebackStudioProps {
@@ -21,7 +22,7 @@ function ComebackStudio({ onBack }: ComebackStudioProps) {
     const [selectedVisual, setSelectedVisual] = useState(visualConcepts[0]);
     const [hookStrength, setHookStrength] = useState(50);
     const [marketingBudget, setMarketingBudget] = useState(
-        Math.min(20000, state.resources.money),
+        Math.min(20000, getAvailableFunds(state.resources)),
     );
     const availability = canStartComeback(state);
 
@@ -97,7 +98,7 @@ function ComebackStudio({ onBack }: ComebackStudioProps) {
             <input
                 type="range"
                 min="0"
-                max={state.resources.money}
+                max={getAvailableFunds(state.resources)}
                 step="5000"
                 value={marketingBudget}
                 onChange={(event) => setMarketingBudget(Number(event.target.value))}
