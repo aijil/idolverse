@@ -5,6 +5,7 @@ import type { ResourceState } from "./resource";
 import type { TimeState } from "./time";
 import type { WorldState } from "./world";
 import type { ComebackState } from "./comeback";
+import type { EventState } from "./event";
 
 export interface GameState {
     idol: IdolState;
@@ -14,4 +15,5 @@ export interface GameState {
     world: WorldState;
     time: TimeState;
     comeback: ComebackState;
+    events: EventState;
 }

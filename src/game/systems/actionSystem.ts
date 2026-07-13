@@ -152,6 +152,7 @@ export function executeActionWithResult(
                 trainingResource: clamp(rawResources.trainingResource, 0, 100),
                 productionQuality: clamp(rawResources.productionQuality, 0, 100),
                 companySupport: clamp(rawResources.companySupport, 0, 100),
+                brandValue: clamp(rawResources.brandValue, 0, 100),
             },
         };
     }

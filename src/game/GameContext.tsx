@@ -27,6 +27,7 @@ import type {
 import { planComeback as createComebackPlan } from "./systems/comebackSystem";
 import type { ComebackResult } from "./types/comeback";
 import { releaseComeback as calculateRelease } from "./systems/releaseSystem";
+import { checkMonthlyEvent, checkReleaseEvents } from "./systems/eventSystem";
 
 interface GameContextType {
     state: GameState;
@@ -109,6 +110,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
                 // 行动本身已经结算本月体力与压力，避免重复恢复。
                 applyNaturalRecovery: false,
             });
+            advancedState = checkMonthlyEvent(advancedState).state;
         }
 
         setState(advancedState);
@@ -122,9 +124,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
             return;
         }
 
-        setState(advanceMonth(execution.state, Math.random, {
+        const advancedState = advanceMonth(execution.state, Math.random, {
             applyNaturalRecovery: false,
-        }));
+        });
+        setState(checkMonthlyEvent(advancedState).state);
     }
 
     function executeFanInteraction(interaction: FanInteraction, option: FanOption) {
@@ -136,9 +139,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
     function planComeback(selection: ComebackPlanSelection) {
         const planning = createComebackPlan(state, selection);
         setLastComebackPlan(planning.evaluation);
-        setState(advanceMonth(planning.state, Math.random, {
+        const advancedState = advanceMonth(planning.state, Math.random, {
             applyNaturalRecovery: false,
-        }));
+        });
+        setState(checkMonthlyEvent(advancedState).state);
     }
 
     function releaseComeback() {
@@ -148,10 +152,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
         const release = calculateRelease(state);
         setLastReleaseResult(release.result);
-        setState(advanceMonth(release.state, Math.random, {
+        const releaseEvents = checkReleaseEvents(release.state);
+        const advancedState = advanceMonth(releaseEvents.state, Math.random, {
             // 四周打歌期已经完成本月结算。
             applyNaturalRecovery: false,
-        }));
+        });
+        setState(checkMonthlyEvent(advancedState).state);
     }
 
     return (

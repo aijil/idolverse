@@ -53,10 +53,23 @@ function GameDashboard() {
             <p>训练资源：{Math.round(resources.trainingResource)}</p>
             <p>制作质量：{Math.round(resources.productionQuality)}</p>
             <p>公司支持：{Math.round(resources.companySupport)}</p>
+            <p>商业价值：{Math.round(resources.brandValue)}</p>
 
             <h3>市场趋势</h3>
             <p>Y2K：{world.marketTrend.Y2K}</p>
             <p>Luxury：{world.marketTrend.Luxury}</p>
+
+            <h3>最近世界事件</h3>
+            {state.events.history.length === 0 ? (
+                <p>目前没有特别事件。</p>
+            ) : (
+                state.events.history.slice(-3).reverse().map((event) => (
+                    <article key={`${event.eventId}-${event.year}-${event.month}`}>
+                        <strong>{event.year}年{event.month}月 · {event.title}</strong>
+                        <p>{event.impact}</p>
+                    </article>
+                ))
+            )}
 
             <hr />
 

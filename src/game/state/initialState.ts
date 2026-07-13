@@ -44,6 +44,7 @@ export const initialGameState: GameState = {
         trainingResource: 50,
         productionQuality: 50,
         companySupport: 50,
+        brandValue: 50,
     },
     world: {
         marketTrend: {
@@ -66,5 +67,8 @@ export const initialGameState: GameState = {
         productionQuality: 0,
         marketingBudget: 0,
         expectedScore: 0,
+    },
+    events: {
+        history: [],
     },
 };

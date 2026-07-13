@@ -3,4 +3,5 @@ export interface ResourceState {
     trainingResource: number;
     productionQuality: number;
     companySupport: number;
+    brandValue: number;
 }
