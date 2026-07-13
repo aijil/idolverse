@@ -25,7 +25,11 @@ export function generateManagerAdvice(state: GameState): ManagerAdvice {
         priorities.push("先积累制作资源，避免过早启动下一次回归。 ");
     }
 
-    if (state.comeback.result?.chartPerformance === "hit") {
+    const latestResult =
+        state.projects.activeComeback?.result ??
+        state.projects.comebackHistory.at(-1)?.result;
+
+    if (latestResult?.chartPerformance === "hit") {
         priorities.push("延续本次成功的核心辨识度，同时保留小幅创新空间。 ");
     }
 

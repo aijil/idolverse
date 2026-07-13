@@ -37,4 +37,5 @@ export interface IdolState {
 
     identity: string;
     brandIdentity: string;
+    creationCompleted: boolean;
 }

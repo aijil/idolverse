@@ -38,7 +38,7 @@ return (
 
 <hr/>
 
-<ComebackStudio/>
+{DEV_MODE && <ComebackStudio/>}
 
 </>}
 

@@ -3,6 +3,7 @@ import type { GameDate } from "../types/date";
 import type { MarketTrend } from "../types/world";
 import { clamp } from "../utils/clamp";
 import { modifyStat } from "../utils/stat";
+import { advanceActiveProjectOneDay } from "./projectProgressSystem";
 
 const DAYS_PER_MONTH = 30;
 const MONTHS_PER_YEAR = 12;
@@ -110,6 +111,8 @@ export function advanceDays(
                 totalDays: advancedState.time.totalDays + 1,
             },
         };
+
+        advancedState = advanceActiveProjectOneDay(advancedState);
 
         if (entersNewMonth) {
             advancedState = applyMonthlyBoundary(advancedState, random, options);

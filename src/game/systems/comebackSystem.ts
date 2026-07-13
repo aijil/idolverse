@@ -1,6 +1,6 @@
 import type { Concept } from "../comeback";
 import type { Genre } from "../song";
-import type { ComebackState, VisualConcept } from "../types/comeback";
+import type { VisualConcept } from "../types/comeback";
 import type { GameState } from "../types/game";
 import { clamp } from "../utils/clamp";
 
@@ -21,12 +21,6 @@ export interface ComebackPlanEvaluation {
     productionScore: number;
     expectedScore: number;
     notes: string[];
-}
-
-export interface ComebackPlanningResult {
-    state: GameState;
-    comeback: ComebackState;
-    evaluation: ComebackPlanEvaluation;
 }
 
 function calculateConceptFit(state: GameState, concept: Concept): number {
@@ -105,28 +99,5 @@ export function evaluateComebackPlan(
         productionScore,
         expectedScore,
         notes,
-    };
-}
-
-export function planComeback(
-    state: GameState,
-    selection: ComebackPlanSelection,
-): ComebackPlanningResult {
-    const evaluation = evaluateComebackPlan(state, selection);
-    const comeback: ComebackState = {
-        status: "planning",
-        concept: selection.concept.name,
-        genre: selection.genre.name,
-        hookStrength: clamp(selection.hookStrength, 0, 100),
-        visualConcept: selection.visualConcept.name,
-        productionQuality: state.resources.productionQuality,
-        marketingBudget: Math.max(0, selection.marketingBudget),
-        expectedScore: evaluation.expectedScore,
-    };
-
-    return {
-        state: { ...state, comeback },
-        comeback,
-        evaluation,
     };
 }

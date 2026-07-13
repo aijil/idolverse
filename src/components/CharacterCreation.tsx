@@ -35,6 +35,15 @@ function CharacterCreation(){
     const identity =
         generateIdentity(testIdol);
 
+    if (idol.creationCompleted) {
+        return (
+            <section>
+                <h2>偶像定位已确认</h2>
+                <p>{idol.identity}</p>
+            </section>
+        );
+    }
+
 
 
     return (
@@ -180,6 +189,21 @@ function CharacterCreation(){
                 海外市场潜力：
                 {identity.resources.globalChance}%
             </p>
+
+            <button
+                type="button"
+                disabled={usedPoints !== totalPoints}
+                onClick={() => {
+                    updateIdol({
+                        ...testIdol,
+                        identity: identity.name,
+                        brandIdentity: identity.name,
+                        creationCompleted: true,
+                    });
+                }}
+            >
+                确认偶像定位
+            </button>
 
 
         </div>

@@ -24,9 +24,7 @@ import type {
     ComebackPlanEvaluation,
     ComebackPlanSelection,
 } from "./systems/comebackSystem";
-import { planComeback as createComebackPlan } from "./systems/comebackSystem";
 import type { ComebackResult } from "./types/comeback";
-import { releaseComeback as calculateRelease } from "./systems/releaseSystem";
 import {
     checkMonthlyEvent,
     checkReleaseEvents,
@@ -34,6 +32,13 @@ import {
 } from "./systems/eventSystem";
 import type { Activity, ActivityResult } from "./types/activity";
 import { executeActivity as runActivity } from "./systems/activitySystem";
+import {
+    executeFinalPreparation as runFinalPreparation,
+    executePromotion as runPromotion,
+    executeRecordingMv as runRecordingMv,
+    executeRelease as runRelease,
+    startComebackProject,
+} from "./systems/projectSystem";
 
 interface GameContextType {
     state: GameState;
@@ -54,7 +59,11 @@ interface GameContextType {
     lastFanInteractionResult: FanInteractionResult | null;
     planComeback: (selection: ComebackPlanSelection) => void;
     lastComebackPlan: ComebackPlanEvaluation | null;
+    lastProjectMessage: string | null;
+    recordComeback: () => void;
+    finishComebackPreparation: () => void;
     releaseComeback: () => void;
+    completePromotion: () => void;
     lastReleaseResult: ComebackResult | null;
     resolveEventChoice: (eventId: string, choiceId: string) => void;
     executeActivity: (activity: Activity) => void;
@@ -73,6 +82,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         useState<ComebackPlanEvaluation | null>(null);
     const [lastReleaseResult, setLastReleaseResult] =
         useState<ComebackResult | null>(null);
+    const [lastProjectMessage, setLastProjectMessage] = useState<string | null>(null);
     const [lastActivityResult, setLastActivityResult] =
         useState<ActivityResult | null>(null);
 
@@ -130,6 +140,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
     function executeSocialAction(action: SocialAction) {
         if (state.events.pendingEvent) return;
+        if (state.projects.activeComeback?.status === "promotion") return;
         const execution = runSocialAction(state, action);
         setLastSocialResult(execution.result);
 
@@ -151,29 +162,39 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
 
     function planComeback(selection: ComebackPlanSelection) {
-        if (state.events.pendingEvent) return;
-        const planning = createComebackPlan(state, selection);
-        setLastComebackPlan(planning.evaluation);
-        const advancedState = advanceMonth(planning.state, Math.random, {
-            applyNaturalRecovery: false,
-        });
-        setState(checkMonthlyEvent(advancedState).state);
+        const execution = startComebackProject(state, selection);
+        setLastProjectMessage(execution.message);
+        if (!execution.success) return;
+        setLastComebackPlan(execution.evaluation ?? null);
+        setState(execution.state);
+    }
+
+    function recordComeback() {
+        const execution = runRecordingMv(state);
+        setLastProjectMessage(execution.message);
+        if (execution.success) setState(execution.state);
+    }
+
+    function finishComebackPreparation() {
+        const execution = runFinalPreparation(state);
+        setLastProjectMessage(execution.message);
+        if (execution.success) setState(execution.state);
     }
 
     function releaseComeback() {
-        if (state.events.pendingEvent) return;
-        if (state.comeback.status !== "planning") {
-            return;
-        }
+        const execution = runRelease(state);
+        setLastProjectMessage(execution.message);
+        if (!execution.success || !execution.result) return;
+        setLastReleaseResult(execution.result);
+        setState(checkReleaseEvents(execution.state).state);
+    }
 
-        const release = calculateRelease(state);
-        setLastReleaseResult(release.result);
-        const releaseEvents = checkReleaseEvents(release.state);
-        const advancedState = advanceMonth(releaseEvents.state, Math.random, {
-            // 四周打歌期已经完成本月结算。
-            applyNaturalRecovery: false,
-        });
-        setState(checkMonthlyEvent(advancedState).state);
+    function completePromotion() {
+        const execution = runPromotion(state);
+        setLastProjectMessage(execution.message);
+        if (!execution.success || !execution.result) return;
+        setLastReleaseResult(execution.result);
+        setState(checkMonthlyEvent(execution.state).state);
     }
 
     function resolveEventChoice(eventId: string, choiceId: string) {
@@ -219,7 +240,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
                 lastFanInteractionResult,
                 planComeback,
                 lastComebackPlan,
+                lastProjectMessage,
+                recordComeback,
+                finishComebackPreparation,
                 releaseComeback,
+                completePromotion,
                 lastReleaseResult,
                 resolveEventChoice,
                 executeActivity,

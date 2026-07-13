@@ -11,7 +11,10 @@ export function generateFanComments(
     state: GameState,
     result: ComebackResult,
 ): FanComments {
-    const concept = state.comeback.concept ?? "这次概念";
+    const project = state.projects.activeComeback;
+    const latest = state.projects.comebackHistory.at(-1);
+    const concept = project?.concept ?? latest?.concept ?? "这次概念";
+    const genre = project?.genre ?? latest?.genre ?? "这首歌";
     const identityAligned = concept === state.idol.identity;
     const highTrust = state.fans.trust >= 75;
 
@@ -24,7 +27,7 @@ export function generateFanComments(
             : `“完成度不错，只是我们还需要一点时间理解这次风格变化。”`;
 
     const casualFansComment = result.chartPerformance === "hit"
-        ? `“第一次刷到舞台就记住了，${state.comeback.genre ?? "这首歌"}的副歌太抓耳了。”`
+        ? `“第一次刷到舞台就记住了，${genre}的副歌太抓耳了。”`
         : result.publicScore >= 65
             ? `“视觉和歌曲质感都不错，愿意再去了解一下她。”`
             : `“有几个亮点，但距离真正出圈好像还差一个记忆点。”`;

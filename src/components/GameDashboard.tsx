@@ -6,6 +6,11 @@ import FanTalk from "./FanTalk";
 import ComebackStudio from "./ComebackStudio";
 import EventCenter from "./EventCenter";
 import ActivityStudio from "./ActivityStudio";
+import {
+    canStartComeback,
+    getComebackLifecycleStatus,
+    releasesInYear,
+} from "../game/systems/projectSystem";
 
 const DEV_MODE = false;
 
@@ -14,12 +19,21 @@ function GameDashboard() {
         state,
         executeAction,
         lastActionResult,
+        recordComeback,
+        finishComebackPreparation,
+        releaseComeback,
+        completePromotion,
+        lastProjectMessage,
     } = useGame();
     const [showSocialStudio, setShowSocialStudio] = useState(false);
     const [showFanTalk, setShowFanTalk] = useState(false);
     const [showComebackStudio, setShowComebackStudio] = useState(false);
     const [showActivityStudio, setShowActivityStudio] = useState(false);
     const { idol, fans, resources, time, world } = state;
+    const activeComeback = state.projects.activeComeback;
+    const comebackAvailability = canStartComeback(state);
+    const comebackStatus = getComebackLifecycleStatus(state);
+    const promotionLocked = activeComeback?.status === "promotion";
 
     if (state.events.pendingEvent) {
         return <EventCenter />;
@@ -47,7 +61,10 @@ function GameDashboard() {
                 {time.date.year}年 {time.date.month}月 {time.date.day}日
             </h2>
             <p>生涯第 {idol.careerYear} 年</p>
-            <p>当前回归阶段：{state.comeback.status}</p>
+            <p>当前回归阶段：{comebackStatus}</p>
+            <p>
+                本年度已发行：{releasesInYear(state, time.date.year)} / 3
+            </p>
 
             <h3>你的偶像</h3>
             <p>定位：{idol.identity}</p>
@@ -100,20 +117,102 @@ function GameDashboard() {
             <hr />
 
             <h3>日常活动</h3>
-            <p>进入活动中心安排训练、休息或公开行程。</p>
-            <button type="button" onClick={() => setShowActivityStudio(true)}>
+            <p>
+                {promotionLocked
+                    ? "打歌宣传期正在进行，普通活动暂时锁定。"
+                    : "进入活动中心安排训练、休息或公开行程。"}
+            </p>
+            <button
+                type="button"
+                onClick={() => setShowActivityStudio(true)}
+                disabled={promotionLocked}
+            >
                 进入活动中心
             </button>
 
             <hr />
 
             <h3>经营入口</h3>
-            <button type="button" onClick={() => setShowSocialStudio(true)}>
+            <button
+                type="button"
+                onClick={() => setShowSocialStudio(true)}
+                disabled={promotionLocked}
+            >
                 SNS营业
             </button>
-            <button type="button" onClick={() => setShowComebackStudio(true)}>
-                回归企划
-            </button>
+
+            <h3>回归项目</h3>
+            {!activeComeback && (
+                <>
+                    <p>{comebackAvailability.reason}</p>
+                    <button
+                        type="button"
+                        onClick={() => setShowComebackStudio(true)}
+                        disabled={!comebackAvailability.allowed}
+                    >
+                        开始新回归企划
+                    </button>
+                </>
+            )}
+
+            {activeComeback?.status === "song_mv_production" && (
+                <section>
+                    <p>歌曲与 MV 正在后台制作。</p>
+                    <p>剩余时间：{activeComeback.remainingDays} 天</p>
+                    {activeComeback.stageEndsAt && (
+                        <p>
+                            预计完成：{activeComeback.stageEndsAt.year}年
+                            {activeComeback.stageEndsAt.month}月
+                            {activeComeback.stageEndsAt.day}日
+                        </p>
+                    )}
+                </section>
+            )}
+
+            {activeComeback?.status === "recording_mv" && (
+                <button type="button" onClick={recordComeback}>
+                    进行歌曲录制与 MV 拍摄（5天）
+                </button>
+            )}
+
+            {activeComeback?.status === "final_preparation" && (
+                <button type="button" onClick={finishComebackPreparation}>
+                    完成回归收尾（7天）
+                </button>
+            )}
+
+            {activeComeback?.status === "ready_to_release" && (
+                <button type="button" onClick={releaseComeback}>
+                    正式发行
+                </button>
+            )}
+
+            {activeComeback?.status === "promotion" && (
+                <section>
+                    <p>作品已发行，开始并完成固定 30 天打歌宣传期。</p>
+                    <button type="button" onClick={completePromotion}>
+                        完成打歌宣传期（30天）
+                    </button>
+                </section>
+            )}
+
+            {lastProjectMessage && <p aria-live="polite">{lastProjectMessage}</p>}
+
+            {state.projects.comebackHistory.length > 0 && (
+                <section>
+                    <h3>最近一次回归</h3>
+                    {state.projects.comebackHistory.slice(-1).map((entry) => (
+                        <div key={entry.id}>
+                            <p>{entry.concept} · {entry.genre}</p>
+                            <p>成绩：{entry.result.chartPerformance}</p>
+                            <p>
+                                完成日期：{entry.completedAt.year}年
+                                {entry.completedAt.month}月{entry.completedAt.day}日
+                            </p>
+                        </div>
+                    ))}
+                </section>
+            )}
 
             {DEV_MODE && (
                 <section>

@@ -4,8 +4,8 @@ import type { PublicState } from "./public";
 import type { ResourceState } from "./resource";
 import type { TimeState } from "./time";
 import type { WorldState } from "./world";
-import type { ComebackState } from "./comeback";
 import type { EventState } from "./event";
+import type { ProjectState } from "./project";
 
 export interface GameState {
     idol: IdolState;
@@ -14,6 +14,6 @@ export interface GameState {
     resources: ResourceState;
     world: WorldState;
     time: TimeState;
-    comeback: ComebackState;
+    projects: ProjectState;
     events: EventState;
 }

@@ -26,6 +26,7 @@ export const initialGameState: GameState = {
         careerYear: 1,
         identity: "Luxury Femme",
         brandIdentity: "Luxury Femme",
+        creationCompleted: false,
     },
     fans: {
         coreFans: 10000,
@@ -71,12 +72,8 @@ export const initialGameState: GameState = {
         totalDays: 0,
         comebackCount: 0,
     },
-    comeback: {
-        status: "none",
-        hookStrength: 50,
-        productionQuality: 0,
-        marketingBudget: 0,
-        expectedScore: 0,
+    projects: {
+        comebackHistory: [],
     },
     events: {
         history: [],

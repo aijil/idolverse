@@ -59,7 +59,10 @@ function totalFans(state: GameState): number {
 
 function meetsConditions(state: GameState, event: GameEvent): boolean {
     const condition = event.condition;
-    const performance = state.comeback.result?.chartPerformance;
+    const performance = (
+        state.projects.activeComeback?.result ??
+        state.projects.comebackHistory.at(-1)?.result
+    )?.chartPerformance;
 
     return !(
         (condition.minReputation !== undefined &&

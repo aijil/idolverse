@@ -13,6 +13,11 @@ export interface ReleaseExecution {
     result: ComebackResult;
 }
 
+export interface PromotionSettlement {
+    state: GameState;
+    result: ComebackResult;
+}
+
 const growthRates = {
     hit: { core: 0.1, casual: 0.3, talent: 0.15, visual: 0.2 },
     success: { core: 0.06, casual: 0.15, talent: 0.1, visual: 0.12 },
@@ -103,14 +108,16 @@ function applyPromotionPeriod(
 }
 
 export function releaseComeback(state: GameState): ReleaseExecution {
-    if (state.comeback.status !== "planning") {
-        throw new Error("只有处于 planning 阶段的回归企划可以发行");
+    const project = state.projects.activeComeback;
+
+    if (project?.status !== "ready_to_release") {
+        throw new Error("只有完成全部制作任务的回归企划可以发行");
     }
 
-    const concept = concepts.find((item) => item.name === state.comeback.concept);
-    const genre = genres.find((item) => item.name === state.comeback.genre);
+    const concept = concepts.find((item) => item.name === project.concept);
+    const genre = genres.find((item) => item.name === project.genre);
     const visualConcept = visualConcepts.find(
-        (item) => item.name === state.comeback.visualConcept,
+        (item) => item.name === project.visualConcept,
     );
 
     if (!concept || !genre || !visualConcept) {
@@ -120,14 +127,14 @@ export function releaseComeback(state: GameState): ReleaseExecution {
     const evaluation = evaluateComebackPlan(state, {
         concept,
         genre,
-        hookStrength: state.comeback.hookStrength,
+        hookStrength: project.hookStrength,
         visualConcept,
-        marketingBudget: state.comeback.marketingBudget,
+        marketingBudget: project.marketingBudget,
     });
     const fanExpectation = (state.fans.coreSatisfaction + state.fans.trust) / 2;
     const publicReach = (state.public.publicReputation + state.public.mediaAttention) / 2;
-    const songQuality = (evaluation.hookFit + state.comeback.productionQuality) / 2;
-    const budgetScore = clamp(state.comeback.marketingBudget / 500, 0, 100);
+    const songQuality = (evaluation.hookFit + project.productionQuality) / 2;
+    const budgetScore = clamp(project.marketingBudget / 500, 0, 100);
     const musicScore = Math.round(
         songQuality * 0.45 + evaluation.marketFit * 0.25 + concept.accessibility * 0.3,
     );
@@ -173,10 +180,6 @@ export function releaseComeback(state: GameState): ReleaseExecution {
             evaluation.visualFit === 100 ? 7 : -3,
         ),
     };
-    const promotion = applyPromotionPeriod(
-        { ...state, fans: fansAfterRelease },
-        hitProbability,
-    );
     const publicChange =
         chartPerformance === "hit" ? 10 :
         chartPerformance === "success" ? 6 :
@@ -192,23 +195,26 @@ export function releaseComeback(state: GameState): ReleaseExecution {
         fanReaction: reactions.fan,
         mediaReaction: reactions.media,
         chartPerformance,
-        promotionEvents: promotion.events,
+        promotionEvents: [],
     };
 
     return {
         state: {
             ...state,
-            fans: promotion.fans,
+            fans: fansAfterRelease,
             public: {
-                publicReputation: modifyStat(promotion.reputation, publicChange),
-                mediaAttention: modifyStat(promotion.attention, hitProbability >= 70 ? 10 : 4),
-                controversy: promotion.controversy,
+                publicReputation: modifyStat(state.public.publicReputation, publicChange),
+                mediaAttention: modifyStat(
+                    state.public.mediaAttention,
+                    hitProbability >= 70 ? 10 : 4,
+                ),
+                controversy: state.public.controversy,
             },
             resources: {
                 ...state.resources,
                 money: Math.max(
                     0,
-                    state.resources.money - state.comeback.marketingBudget + revenue,
+                    state.resources.money - project.marketingBudget + revenue,
                 ),
                 productionQuality: modifyStat(state.resources.productionQuality, -10),
                 companySupport: modifyStat(state.resources.companySupport, supportChange),
@@ -217,10 +223,46 @@ export function releaseComeback(state: GameState): ReleaseExecution {
                 ...state.time,
                 comebackCount: state.time.comebackCount + 1,
             },
-            comeback: {
-                ...state.comeback,
-                status: "released",
-                result,
+            projects: {
+                ...state.projects,
+                activeComeback: {
+                    ...project,
+                    status: "promotion",
+                    releasedAt: { ...state.time.date },
+                    promotionStartedAt: { ...state.time.date },
+                    result,
+                },
+            },
+        },
+        result,
+    };
+}
+
+export function settlePromotionPeriod(state: GameState): PromotionSettlement {
+    const project = state.projects.activeComeback;
+
+    if (project?.status !== "promotion" || !project.result) {
+        throw new Error("当前没有可以结算的打歌宣传期");
+    }
+
+    const promotion = applyPromotionPeriod(state, project.result.hitProbability);
+    const result: ComebackResult = {
+        ...project.result,
+        promotionEvents: promotion.events,
+    };
+
+    return {
+        state: {
+            ...state,
+            fans: promotion.fans,
+            public: {
+                publicReputation: promotion.reputation,
+                mediaAttention: promotion.attention,
+                controversy: promotion.controversy,
+            },
+            projects: {
+                ...state.projects,
+                activeComeback: { ...project, result },
             },
         },
         result,

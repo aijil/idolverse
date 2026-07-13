@@ -2,8 +2,8 @@ import { useState } from "react";
 import { concepts } from "../game/comeback";
 import { visualConcepts } from "../game/data/visualConcepts";
 import { useGame } from "../game/GameContext";
+import { canStartComeback } from "../game/systems/projectSystem";
 import { genres } from "../game/song";
-import ReleaseResult from "./ReleaseResult";
 
 interface ComebackStudioProps {
     onBack?: () => void;
@@ -14,8 +14,7 @@ function ComebackStudio({ onBack }: ComebackStudioProps) {
         state,
         planComeback,
         lastComebackPlan,
-        releaseComeback,
-        lastReleaseResult,
+        lastProjectMessage,
     } = useGame();
     const [selectedConcept, setSelectedConcept] = useState(concepts[0]);
     const [selectedGenre, setSelectedGenre] = useState(genres[0]);
@@ -24,9 +23,9 @@ function ComebackStudio({ onBack }: ComebackStudioProps) {
     const [marketingBudget, setMarketingBudget] = useState(
         Math.min(20000, state.resources.money),
     );
-    const [hasPlanned, setHasPlanned] = useState(false);
+    const availability = canStartComeback(state);
 
-    function generatePlan() {
+    function confirmPlan() {
         planComeback({
             concept: selectedConcept,
             genre: selectedGenre,
@@ -34,25 +33,21 @@ function ComebackStudio({ onBack }: ComebackStudioProps) {
             visualConcept: selectedVisual,
             marketingBudget,
         });
-        setHasPlanned(true);
     }
 
     return (
         <section>
             {onBack && <button type="button" onClick={onBack}>返回经营首页</button>}
 
-            <h2>回归企划室 2.0</h2>
-            <p>当前阶段：{state.comeback.status}</p>
+            <h2>回归企划室</h2>
+            {!availability.allowed && <p>{availability.reason}</p>}
 
             <h3>1. 选择 Concept</h3>
             {concepts.map((concept) => (
                 <button
                     type="button"
                     key={concept.name}
-                    onClick={() => {
-                        setSelectedConcept(concept);
-                        setHasPlanned(false);
-                    }}
+                    onClick={() => setSelectedConcept(concept)}
                 >
                     {concept.name}
                 </button>
@@ -60,7 +55,8 @@ function ComebackStudio({ onBack }: ComebackStudioProps) {
             <p>{selectedConcept.description}</p>
             <p>核心气质：{selectedConcept.coreTraits.join(" / ")}</p>
             <p>
-                当前市场趋势：{selectedConcept.marketTrend} {state.world.marketTrend[selectedConcept.marketTrend]}
+                当前市场趋势：{selectedConcept.marketTrend}{" "}
+                {state.world.marketTrend[selectedConcept.marketTrend]}
             </p>
 
             <h3>2. 选择歌曲类型</h3>
@@ -68,10 +64,7 @@ function ComebackStudio({ onBack }: ComebackStudioProps) {
                 <button
                     type="button"
                     key={genre.name}
-                    onClick={() => {
-                        setSelectedGenre(genre);
-                        setHasPlanned(false);
-                    }}
+                    onClick={() => setSelectedGenre(genre)}
                 >
                     {genre.name}
                 </button>
@@ -85,10 +78,7 @@ function ComebackStudio({ onBack }: ComebackStudioProps) {
                 min="0"
                 max="100"
                 value={hookStrength}
-                onChange={(event) => {
-                    setHookStrength(Number(event.target.value));
-                    setHasPlanned(false);
-                }}
+                onChange={(event) => setHookStrength(Number(event.target.value))}
             />
 
             <h3>4. 选择视觉方案</h3>
@@ -96,69 +86,44 @@ function ComebackStudio({ onBack }: ComebackStudioProps) {
                 <button
                     type="button"
                     key={visual.id}
-                    onClick={() => {
-                        setSelectedVisual(visual);
-                        setHasPlanned(false);
-                    }}
+                    onClick={() => setSelectedVisual(visual)}
                 >
                     {visual.name}
                 </button>
             ))}
             <p>{selectedVisual.description}</p>
 
-            <h3>5. 预留营销预算：{marketingBudget.toLocaleString()}</h3>
+            <h3>5. 营销预算：{marketingBudget.toLocaleString()}</h3>
             <input
                 type="range"
                 min="0"
                 max={state.resources.money}
                 step="5000"
                 value={marketingBudget}
-                onChange={(event) => {
-                    setMarketingBudget(Number(event.target.value));
-                    setHasPlanned(false);
-                }}
+                onChange={(event) => setMarketingBudget(Number(event.target.value))}
             />
 
-            <br />
-            <button type="button" onClick={generatePlan}>生成回归方案</button>
+            <p>确认企划将消耗 7 天，并进入 30 天后台制作。</p>
+            <button
+                type="button"
+                onClick={confirmPlan}
+                disabled={!availability.allowed}
+            >
+                确认回归企划
+            </button>
 
-            {hasPlanned && lastComebackPlan && (
-                <section aria-live="polite">
-                    <h2>企划评估</h2>
-                    <p>偶像与 Concept：{lastComebackPlan.conceptFit}</p>
-                    <p>市场趋势：{lastComebackPlan.marketFit}</p>
-                    <p>Concept-Song Fit：{lastComebackPlan.genreFit}</p>
-                    <p>Hook 适配：{lastComebackPlan.hookFit}</p>
-                    <p>视觉统一度：{lastComebackPlan.visualFit}</p>
-                    <p>当前制作质量：{lastComebackPlan.productionScore}</p>
-                    <h3>企划预期分：{lastComebackPlan.expectedScore}</h3>
-                    {lastComebackPlan.notes.map((note) => <p key={note}>{note}</p>)}
-                    <p>企划已保存；发行结算将在 Phase 6B 实现。</p>
-                </section>
-            )}
-
-            {state.comeback.status === "planning" && (
+            {lastProjectMessage && <p aria-live="polite">{lastProjectMessage}</p>}
+            {lastComebackPlan && (
                 <section>
-                    <h2>已保存的回归企划</h2>
-                    <p>Concept：{state.comeback.concept}</p>
-                    <p>Genre：{state.comeback.genre}</p>
-                    <p>视觉：{state.comeback.visualConcept}</p>
-                    <p>Hook：{state.comeback.hookStrength}</p>
-                    <p>预期分：{state.comeback.expectedScore}</p>
-                    <p>规划月份已经完成，发行后将进入四周打歌期。</p>
-                    <button type="button" onClick={releaseComeback}>正式发行</button>
+                    <h3>最近企划评估</h3>
+                    <p>Concept匹配：{lastComebackPlan.conceptFit}</p>
+                    <p>市场趋势：{lastComebackPlan.marketFit}</p>
+                    <p>歌曲适配：{lastComebackPlan.genreFit}</p>
+                    <p>Hook适配：{lastComebackPlan.hookFit}</p>
+                    <p>视觉统一：{lastComebackPlan.visualFit}</p>
+                    <p>预期分：{lastComebackPlan.expectedScore}</p>
                 </section>
             )}
-
-            {state.comeback.status === "released" &&
-                state.comeback.result &&
-                lastReleaseResult && (
-                    <ReleaseResult
-                        concept={state.comeback.concept ?? "未定义"}
-                        genre={state.comeback.genre ?? "未定义"}
-                        result={lastReleaseResult}
-                    />
-                )}
         </section>
     );
 }

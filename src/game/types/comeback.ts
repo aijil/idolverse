@@ -1,5 +1,3 @@
-export type ComebackStatus = "none" | "planning" | "production" | "released";
-
 export interface ComebackResult {
     musicScore: number;
     salesScore: number;
@@ -9,18 +7,6 @@ export interface ComebackResult {
     mediaReaction: string;
     chartPerformance: "flop" | "average" | "success" | "hit";
     promotionEvents: string[];
-}
-
-export interface ComebackState {
-    status: ComebackStatus;
-    concept?: string;
-    genre?: string;
-    hookStrength: number;
-    visualConcept?: string;
-    productionQuality: number;
-    marketingBudget: number;
-    expectedScore: number;
-    result?: ComebackResult;
 }
 
 export interface VisualConcept {

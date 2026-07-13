@@ -57,6 +57,32 @@ export function executeActivity(
     activity: Activity,
     random: () => number = Math.random,
 ): ActivityExecution {
+    if (state.events.pendingEvent) {
+        return {
+            state,
+            result: {
+                success: false,
+                activityId: activity.id,
+                title: `${activity.name}无法执行`,
+                changes: [],
+                feedback: "请先处理当前突发事件。",
+            },
+        };
+    }
+
+    if (state.projects.activeComeback?.status === "promotion") {
+        return {
+            state,
+            result: {
+                success: false,
+                activityId: activity.id,
+                title: `${activity.name}无法执行`,
+                changes: [],
+                feedback: "当前处于打歌宣传期，不能安排其他活动。",
+            },
+        };
+    }
+
     if (activity.energyCost > 0 && state.idol.energy < activity.energyCost) {
         return {
             state,
