@@ -1,13 +1,27 @@
 import type { GameState } from "../types/game";
+import type { GameDate } from "../types/date";
 import type { MarketTrend } from "../types/world";
 import { clamp } from "../utils/clamp";
 import { modifyStat } from "../utils/stat";
 
+const DAYS_PER_MONTH = 30;
+const MONTHS_PER_YEAR = 12;
 const MARKET_REFRESH_CHANCE = 0.25;
 const MARKET_MAX_CHANGE = 10;
 
-export interface AdvanceMonthOptions {
+export type MonthlyResetHandler = (state: GameState) => GameState;
+
+export interface AdvanceTimeOptions {
     applyNaturalRecovery?: boolean;
+    monthlyReset?: MonthlyResetHandler;
+}
+
+// 兼容现有调用方的类型名称。
+export type AdvanceMonthOptions = AdvanceTimeOptions;
+
+export function resetMonthlyCounters(state: GameState): GameState {
+    // Phase 8C 后续阶段将在这里重置 SNS、粉丝互动等月度计数。
+    return state;
 }
 
 export function refreshMarketTrends(
@@ -24,42 +38,91 @@ export function refreshMarketTrends(
     return updatedTrends;
 }
 
+function nextDate(date: GameDate): GameDate {
+    if (date.day < DAYS_PER_MONTH) {
+        return { ...date, day: date.day + 1 };
+    }
+
+    if (date.month < MONTHS_PER_YEAR) {
+        return { year: date.year, month: date.month + 1, day: 1 };
+    }
+
+    return { year: date.year + 1, month: 1, day: 1 };
+}
+
+function applyMonthlyBoundary(
+    state: GameState,
+    random: () => number,
+    options: AdvanceTimeOptions,
+): GameState {
+    const monthlyReset = options.monthlyReset ?? resetMonthlyCounters;
+    const resetState = monthlyReset(state);
+    const marketChanges = random() < MARKET_REFRESH_CHANCE;
+    const entersNewYear = resetState.time.date.month === 1;
+    const applyNaturalRecovery = options.applyNaturalRecovery ?? true;
+
+    return {
+        ...resetState,
+        idol: {
+            ...resetState.idol,
+            energy: applyNaturalRecovery
+                ? modifyStat(resetState.idol.energy, 15)
+                : resetState.idol.energy,
+            stress: applyNaturalRecovery
+                ? modifyStat(resetState.idol.stress, -5)
+                : resetState.idol.stress,
+            age: entersNewYear
+                ? resetState.idol.age + 1
+                : resetState.idol.age,
+            careerYear: entersNewYear
+                ? resetState.idol.careerYear + 1
+                : resetState.idol.careerYear,
+        },
+        world: marketChanges
+            ? {
+                ...resetState.world,
+                marketTrend: refreshMarketTrends(resetState.world.marketTrend, random),
+            }
+            : resetState.world,
+    };
+}
+
+export function advanceDays(
+    state: GameState,
+    days: number,
+    random: () => number = Math.random,
+    options: AdvanceTimeOptions = {},
+): GameState {
+    const elapsedDays = Math.max(0, Math.floor(days));
+    let advancedState = state;
+
+    for (let elapsed = 0; elapsed < elapsedDays; elapsed += 1) {
+        const date = nextDate(advancedState.time.date);
+        const entersNewMonth = date.day === 1;
+
+        advancedState = {
+            ...advancedState,
+            time: {
+                ...advancedState.time,
+                currentYear: date.year,
+                currentMonth: date.month,
+                date,
+                totalDays: advancedState.time.totalDays + 1,
+            },
+        };
+
+        if (entersNewMonth) {
+            advancedState = applyMonthlyBoundary(advancedState, random, options);
+        }
+    }
+
+    return advancedState;
+}
+
 export function advanceMonth(
     state: GameState,
     random: () => number = Math.random,
     options: AdvanceMonthOptions = {},
 ): GameState {
-    const crossesYear = state.time.currentMonth === 12;
-    const marketChanges = random() < MARKET_REFRESH_CHANCE;
-    const applyNaturalRecovery = options.applyNaturalRecovery ?? true;
-
-    return {
-        ...state,
-        idol: {
-            ...state.idol,
-            energy: applyNaturalRecovery
-                ? modifyStat(state.idol.energy, 15)
-                : state.idol.energy,
-            stress: applyNaturalRecovery
-                ? modifyStat(state.idol.stress, -5)
-                : state.idol.stress,
-            age: crossesYear ? state.idol.age + 1 : state.idol.age,
-            careerYear: crossesYear
-                ? state.idol.careerYear + 1
-                : state.idol.careerYear,
-        },
-        world: marketChanges
-            ? {
-                ...state.world,
-                marketTrend: refreshMarketTrends(state.world.marketTrend, random),
-            }
-            : state.world,
-        time: {
-            ...state.time,
-            currentMonth: crossesYear ? 1 : state.time.currentMonth + 1,
-            currentYear: crossesYear
-                ? state.time.currentYear + 1
-                : state.time.currentYear,
-        },
-    };
+    return advanceDays(state, DAYS_PER_MONTH, random, options);
 }

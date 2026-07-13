@@ -59,6 +59,12 @@ export const initialGameState: GameState = {
     time: {
         currentMonth: 1,
         currentYear: 2026,
+        date: {
+            year: 2026,
+            month: 1,
+            day: 1,
+        },
+        totalDays: 0,
         comebackCount: 0,
     },
     comeback: {
