@@ -1,3 +1,12 @@
+export type GrowthStat =
+    | "visual"
+    | "vocal"
+    | "dance"
+    | "rap"
+    | "stagePerformance"
+    | "creativity"
+    | "elegantExpression";
+
 export interface IdolState {
     sexy: number;
     fresh: number;

@@ -8,6 +8,7 @@ import type { ResourceState } from "../types/resource";
 import { clamp } from "../utils/clamp";
 import { modifyStat } from "../utils/stat";
 import { updateFanState } from "./fanSystem";
+import { applyGrowth } from "./growthSystem";
 import { updatePublicState } from "./reputationSystem";
 import { advanceDays } from "./timeSystem";
 
@@ -16,27 +17,11 @@ export interface ActivityExecution {
     result: ActivityResult;
 }
 
-const potentialByStat = {
-    dance: "dancePotential",
-    vocal: "vocalPotential",
-    rap: "rapPotential",
-} as const;
-
 function formatChange(label: string, before: number, after: number): string | null {
     const difference = Math.round((after - before) * 10) / 10;
 
     if (difference === 0) return null;
     return `${label} ${difference > 0 ? "+" : ""}${difference}`;
-}
-
-function growthMultiplier(state: GameState, stat: ActivityIdolEffectStat): number {
-    if (stat in potentialByStat) {
-        const potential = potentialByStat[stat as keyof typeof potentialByStat];
-        return state.idol[potential] / 100;
-    }
-
-    if (stat === "visual") return state.idol.visualPotential / 100;
-    return 1;
 }
 
 function addChanges<State extends object>(
@@ -85,7 +70,7 @@ export function executeActivity(
         };
     }
 
-    const nextIdol = { ...state.idol };
+    let nextIdol = { ...state.idol };
 
     const idolEffects = activity.effects.idol ?? {};
 
@@ -93,10 +78,10 @@ export function executeActivity(
         const baseChange = idolEffects[stat];
 
         if (baseChange !== undefined) {
-            nextIdol[stat] = modifyStat(
-                nextIdol[stat],
-                baseChange * growthMultiplier(state, stat),
-            );
+            nextIdol = applyGrowth(nextIdol, {
+                stat,
+                baseGain: baseChange,
+            }).idol;
         }
     }
 

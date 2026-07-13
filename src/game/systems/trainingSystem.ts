@@ -1,25 +1,9 @@
-import type { IdolState } from "../types/idol";
+import type { GrowthStat, IdolState } from "../types/idol";
 import { clamp } from "../utils/clamp";
 import { modifyStat } from "../utils/stat";
+import { applyGrowth, calculateStateEfficiency } from "./growthSystem";
 
-type TrainableAttribute =
-    | "sexy"
-    | "fresh"
-    | "cute"
-    | "chic"
-    | "elegant"
-    | "quirky"
-    | "visual"
-    | "vocal"
-    | "dance"
-    | "rap";
-
-type SkillAttribute = "visual" | "vocal" | "dance" | "rap";
-type PotentialAttribute =
-    | "visualPotential"
-    | "vocalPotential"
-    | "dancePotential"
-    | "rapPotential";
+type TrainableAttribute = GrowthStat;
 
 export type TrainingIntensity = "low" | "normal" | "high";
 
@@ -55,25 +39,14 @@ const intensityRules: Record<TrainingIntensity, IntensityRules> = {
     high: { gainMultiplier: 1.35, costMultiplier: 1.5, riskBonus: 15 },
 };
 
-const potentialBySkill: Record<SkillAttribute, PotentialAttribute> = {
-    visual: "visualPotential",
-    vocal: "vocalPotential",
-    dance: "dancePotential",
-    rap: "rapPotential",
-};
-
-function isSkillAttribute(attribute: TrainableAttribute): attribute is SkillAttribute {
-    return attribute in potentialBySkill;
-}
-
 export const trainings: TrainingAction[] = [
     {
         name: "Jazz Dance",
-        description: "提升身体控制和舞台表现力，增强性感与艺术感",
+        description: "提升身体控制、舞蹈能力和舞台表现力",
         duration: 1,
         energyCost: 10,
         stressGain: 5,
-        effects: { sexy: 3, elegant: 2, quirky: 2, dance: 5 },
+        effects: { dance: 5, stagePerformance: 3 },
     },
     {
         name: "Heels Dance",
@@ -81,7 +54,7 @@ export const trainings: TrainingAction[] = [
         duration: 1,
         energyCost: 15,
         stressGain: 8,
-        effects: { sexy: 5, chic: 2, elegant: 2, dance: 6 },
+        effects: { dance: 6, stagePerformance: 5 },
     },
     {
         name: "Hip-hop",
@@ -89,7 +62,7 @@ export const trainings: TrainingAction[] = [
         duration: 1,
         energyCost: 12,
         stressGain: 6,
-        effects: { chic: 4, quirky: 3, sexy: 2, dance: 5 },
+        effects: { dance: 5, rap: 2, stagePerformance: 2 },
     },
     {
         name: "Ballet",
@@ -97,7 +70,7 @@ export const trainings: TrainingAction[] = [
         duration: 1,
         energyCost: 8,
         stressGain: 3,
-        effects: { elegant: 5, fresh: 2, sexy: 1, dance: 4 },
+        effects: { dance: 4, elegantExpression: 5 },
     },
     {
         name: "Vocal Training",
@@ -105,7 +78,7 @@ export const trainings: TrainingAction[] = [
         duration: 1,
         energyCost: 8,
         stressGain: 4,
-        effects: { vocal: 6, fresh: 2, elegant: 2 },
+        effects: { vocal: 6 },
     },
     {
         name: "Rap Training",
@@ -113,7 +86,7 @@ export const trainings: TrainingAction[] = [
         duration: 1,
         energyCost: 8,
         stressGain: 4,
-        effects: { rap: 6, chic: 3, quirky: 3 },
+        effects: { rap: 6 },
     },
 ];
 
@@ -123,11 +96,12 @@ export function calculateTraining(
     intensity: TrainingIntensity = "normal",
     options: TrainingOptions = {},
 ): TrainingResult {
-    const updatedIdol = { ...idol };
+    let updatedIdol = { ...idol };
     const rules = intensityRules[intensity];
     const lowEnergyPenalty = idol.energy < 30;
-    const efficiency = lowEnergyPenalty ? 0.5 : 1;
     const resourceMultiplier = clamp(options.resourceMultiplier ?? 1, 0.5, 1.2);
+    const stateEfficiency = calculateStateEfficiency(idol);
+    const efficiency = stateEfficiency * rules.gainMultiplier * resourceMultiplier;
 
     for (const attribute of Object.keys(training.effects) as TrainableAttribute[]) {
         const baseGain = training.effects[attribute];
@@ -136,16 +110,10 @@ export function calculateTraining(
             continue;
         }
 
-        const potentialMultiplier = isSkillAttribute(attribute)
-            ? idol[potentialBySkill[attribute]] / 100
-            : 1;
-        const gain =
-            baseGain *
-            potentialMultiplier *
-            efficiency *
-            rules.gainMultiplier *
-            resourceMultiplier;
-        updatedIdol[attribute] = modifyStat(updatedIdol[attribute], gain);
+        updatedIdol = applyGrowth(updatedIdol, {
+            stat: attribute,
+            baseGain: baseGain * rules.gainMultiplier * resourceMultiplier,
+        }).idol;
     }
 
     updatedIdol.energy = modifyStat(

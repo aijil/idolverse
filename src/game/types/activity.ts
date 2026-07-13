@@ -1,15 +1,9 @@
 import type { FanState } from "./fan";
+import type { GrowthStat } from "./idol";
 import type { PublicState } from "./public";
 import type { ResourceState } from "./resource";
 
-export type ActivityIdolEffectStat =
-    | "dance"
-    | "vocal"
-    | "rap"
-    | "visual"
-    | "stagePerformance"
-    | "creativity"
-    | "elegantExpression";
+export type ActivityIdolEffectStat = GrowthStat;
 
 export interface ActivityEffects {
     idol?: Partial<Record<ActivityIdolEffectStat, number>>;

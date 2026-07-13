@@ -4,6 +4,7 @@ import { useGame } from "./game/GameContext";
 import ComebackStudio from "./components/ComebackStudio";
 import GameDashboard from "./components/GameDashboard";
 
+const DEV_MODE = false;
 
 function App(){
 
@@ -33,7 +34,7 @@ return (
 
 <hr/>
 
-<Training/>
+{DEV_MODE && <Training/>}
 
 <hr/>
 
