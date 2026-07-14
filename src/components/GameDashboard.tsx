@@ -19,6 +19,21 @@ import {
     SUPPORT_ABILITIES,
     abilityLevel,
 } from "../game/data/abilityConfig";
+import { getIdentityProfile } from "../game/data/identityProfiles";
+import {
+    calculateIdentityAnalysis,
+    getIdentityCooldownRemainingDays,
+} from "../game/systems/identitySystem";
+import { CHARISMA_KEYS } from "../game/types/charisma";
+
+const CHARISMA_LABELS = {
+    sexy: "性感",
+    fresh: "清新",
+    cute: "可爱",
+    chic: "都市",
+    elegant: "典雅",
+    quirky: "独特",
+} as const;
 
 const DEV_MODE = false;
 
@@ -44,6 +59,9 @@ function GameDashboard() {
     const comebackAvailability = canStartComeback(state);
     const comebackStatus = getComebackLifecycleStatus(state);
     const promotionLocked = activeComeback?.status === "promotion";
+    const identityAnalysis = calculateIdentityAnalysis(idol);
+    const identityCandidate = getIdentityProfile(identityAnalysis.leadingIdentityId);
+    const identityCooldown = getIdentityCooldownRemainingDays(state.charisma, time.date);
 
     if (state.events.eventQueue.length > 0) {
         return <EventCenter />;
@@ -93,7 +111,31 @@ function GameDashboard() {
             </p>
 
             <h3>你的偶像</h3>
-            <p>定位：{idol.identity}</p>
+            <p>正式定位：{idol.identity}</p>
+            <p>
+                当前最高候选：{identityCandidate.displayName}
+                {identityAnalysis.leadingIdentityId === identityAnalysis.currentIdentityId
+                    ? "（与正式定位一致）"
+                    : `（领先正式定位 ${identityAnalysis.scoreGap.toFixed(2)} 分）`}
+            </p>
+            <p>
+                当前魅力倾向：{identityAnalysis.charismaTendencies[0].label}
+                {" / "}{identityAnalysis.charismaTendencies[1].label}
+            </p>
+            {state.charisma.currentTrend && (
+                <p>
+                    形象趋势：{getIdentityProfile(
+                        state.charisma.currentTrend.candidateIdentityId,
+                    ).displayName}{" "}
+                    {state.charisma.currentTrend.majorSignals} / 2次重大信号
+                </p>
+            )}
+            {identityCooldown > 0 && <p>距离允许再次正式切换还有 {identityCooldown} 天。</p>}
+
+            <h4>六维魅力</h4>
+            {CHARISMA_KEYS.map((key) => (
+                <p key={key}>{CHARISMA_LABELS[key]}：{idol[key].toFixed(2)}</p>
+            ))}
 
             <h4>基础能力</h4>
             {CORE_ABILITIES.map((ability) => (

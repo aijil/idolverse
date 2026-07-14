@@ -10,6 +10,7 @@ import { CHARISMA_KEYS, isCharismaKey } from "../types/charisma";
 import type { GameState } from "../types/game";
 import type { IdolState } from "../types/idol";
 import { clamp } from "../utils/clamp";
+import { applyIdentityTransitionAfterCharismaShift } from "./identitySystem";
 
 const VALUE_SCALE = 100;
 const MAX_VALUE = 100;
@@ -74,6 +75,7 @@ export function createInitialCharismaState(
         initialTotal: getCharismaTotal(getCharismaVector(idol)),
         lifetimeNetGrowth: 0,
         history: [],
+        identityHistory: [],
     };
 }
 
@@ -91,6 +93,11 @@ export function normalizeCharismaState(state: StateWithOptionalCharisma): Charis
             ? roundTwo(clamp(current.lifetimeNetGrowth, 0, MAX_LIFETIME_NET_GROWTH))
             : 0,
         history: Array.isArray(current.history) ? current.history : [],
+        currentTrend: current.currentTrend,
+        lastIdentityChangedAt: current.lastIdentityChangedAt,
+        identityHistory: Array.isArray(current.identityHistory)
+            ? current.identityHistory
+            : [],
     };
 }
 
@@ -403,9 +410,19 @@ export function applyCharismaShift(
         charisma: normalizeCharismaState(state),
     };
 
+    const recordedState = recordCharismaHistory(changedState, result, request);
+    const identityExecution = applyIdentityTransitionAfterCharismaShift(
+        recordedState,
+        request,
+    );
+
     return {
-        state: recordCharismaHistory(changedState, result, request),
-        result,
+        state: identityExecution.state,
+        result: {
+            ...result,
+            identityRecommendation: identityExecution.recommendation,
+            feedback: [...result.feedback, identityExecution.recommendation.feedback],
+        },
     };
 }
 

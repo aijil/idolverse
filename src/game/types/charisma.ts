@@ -1,4 +1,9 @@
 import type { GameDate } from "./date";
+import type {
+    IdentityHistoryEntry,
+    IdentityTransitionRecommendation,
+    IdentityTrend,
+} from "./identity";
 
 export const CHARISMA_KEYS = [
     "sexy",
@@ -44,6 +49,7 @@ export interface CharismaShiftResult {
     netChange: number;
     reachedLimits: CharismaKey[];
     feedback: string[];
+    identityRecommendation?: IdentityTransitionRecommendation;
     error?: string;
 }
 
@@ -69,6 +75,9 @@ export interface CharismaState {
     initialTotal: number;
     lifetimeNetGrowth: number;
     history: CharismaHistoryEntry[];
+    currentTrend?: IdentityTrend;
+    lastIdentityChangedAt?: GameDate;
+    identityHistory: IdentityHistoryEntry[];
 }
 
 export function isCharismaKey(value: string): value is CharismaKey {
