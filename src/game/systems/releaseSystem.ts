@@ -13,6 +13,7 @@ import { isIdentityCompatibleWithConcept } from "../data/identityCompatibility";
 import { getConceptExpression } from "../data/abilityConfig";
 import { resolveGenreId } from "../song";
 import type { ComebackPerformanceSnapshot } from "../types/project";
+import { ensureComebackCharismaSnapshot } from "./comebackSnapshotSystem";
 import {
     HIT_PROBABILITY_WEIGHTS,
     MARKETING_BUDGET_FOR_MAXIMUM_REACH,
@@ -140,14 +141,22 @@ function currentPerformanceSnapshot(state: GameState): ComebackPerformanceSnapsh
 }
 
 export function releaseComeback(state: GameState): ReleaseExecution {
-    const project = state.projects.activeComeback;
+    const activeProject = state.projects.activeComeback;
 
-    if (project?.status !== "ready_to_release") {
+    if (activeProject?.status !== "ready_to_release") {
         throw new Error("只有完成全部制作任务的回归企划可以发行");
+    }
+    const project = ensureComebackCharismaSnapshot(state, activeProject);
+    const charismaSnapshot = project.charismaSnapshot;
+
+    if (!charismaSnapshot) {
+        throw new Error("回归企划魅力快照生成失败");
     }
 
     const concept = concepts.find((item) =>
-        project.conceptId ? item.id === project.conceptId : item.name === project.concept
+        charismaSnapshot.conceptId
+            ? item.id === charismaSnapshot.conceptId
+            : item.name === charismaSnapshot.conceptName
     );
     const genre = genres.find((item) =>
         project.genreId ? item.id === project.genreId : item.name === project.genre
@@ -166,7 +175,7 @@ export function releaseComeback(state: GameState): ReleaseExecution {
         hookStrength: project.hookStrength,
         visualConcept,
         marketingBudget: project.marketingBudget,
-    });
+    }, charismaSnapshot.conceptFit);
     const fanExpectation = (state.fans.coreSatisfaction + state.fans.trust) / 2;
     const publicReach = (state.public.publicReputation + state.public.mediaAttention) / 2;
     const marketingReach = clamp(
@@ -205,7 +214,13 @@ export function releaseComeback(state: GameState): ReleaseExecution {
     const chartPerformance = classify(hitProbability);
     const reactions = createReactions(chartPerformance);
     const rates = growthRates[chartPerformance];
-    const identityConflict = !isIdentityCompatibleWithConcept(state.idol, concept.id);
+    const identityConflict = !isIdentityCompatibleWithConcept(
+        {
+            identity: charismaSnapshot.identityName,
+            identityId: charismaSnapshot.identityId,
+        },
+        concept.id,
+    );
     const fansAfterRelease: FanState = {
         ...state.fans,
         coreFans: Math.max(0, Math.round(state.fans.coreFans * (1 + rates.core))),

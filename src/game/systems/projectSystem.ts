@@ -27,6 +27,11 @@ import {
     enqueueSummerFestivalForComeback,
 } from "./careerEventSystem";
 import { getConceptExpression } from "../data/abilityConfig";
+import {
+    cloneComebackCharismaSnapshot,
+    createComebackCharismaSnapshot,
+    ensureComebackCharismaSnapshot,
+} from "./comebackSnapshotSystem";
 
 const DAYS_PER_MONTH = 30;
 const MONTHS_PER_YEAR = 12;
@@ -79,6 +84,25 @@ export interface ProjectExecution {
 
 function copyDate(date: GameDate): GameDate {
     return { ...date };
+}
+
+function copyPerformanceSnapshot(
+    snapshot: ComebackPerformanceSnapshot | undefined,
+): ComebackPerformanceSnapshot | undefined {
+    return snapshot ? { ...snapshot } : undefined;
+}
+
+function copyComebackResult(result: ComebackResult): ComebackResult {
+    return {
+        ...result,
+        promotionEvents: [...result.promotionEvents],
+        quality: result.quality
+            ? {
+                ...result.quality,
+                focusAbilities: result.quality.focusAbilities.map((focus) => ({ ...focus })),
+            }
+            : undefined,
+    };
 }
 
 function addCalendarDays(date: GameDate, days: number): GameDate {
@@ -175,6 +199,11 @@ export function startComebackProject(
     }
 
     const evaluation = evaluateComebackPlan(state, selection);
+    const charismaSnapshot = createComebackCharismaSnapshot(
+        state,
+        selection.concept,
+        evaluation.conceptFit,
+    );
     const reservedResources = reserveFunds(
         state.resources,
         selection.marketingBudget,
@@ -199,6 +228,8 @@ export function startComebackProject(
                 marketingBudget: Math.max(0, selection.marketingBudget),
                 reservedMarketingBudget: Math.max(0, selection.marketingBudget),
                 expectedScore: evaluation.expectedScore,
+                conceptFit: evaluation.conceptFit,
+                charismaSnapshot,
                 startedAt: copyDate(state.time.date),
             },
         },
@@ -279,10 +310,11 @@ export function executeRecordingMv(
     random: () => number = Math.random,
 ): ProjectExecution {
     if (state.events.eventQueue.length > 0) return failure(state, "请先处理当前突发事件");
-    const project = state.projects.activeComeback;
-    if (project?.status !== "recording_mv") {
+    const activeProject = state.projects.activeComeback;
+    if (activeProject?.status !== "recording_mv") {
         return failure(state, "当前没有待执行的录音与 MV 拍摄任务");
     }
+    const project = ensureComebackCharismaSnapshot(state, activeProject);
     if (state.idol.energy < COMEBACK_TASK_RULES.recordingMv.minimumEnergy) {
         return failure(state, "体力不足，无法进行录音与 MV 拍摄");
     }
@@ -418,8 +450,11 @@ export function executePromotion(
         completedAt: copyDate(settlement.state.time.date),
         promotionStartedAt: copyDate(settledProject.promotionStartedAt),
         promotionEndsAt: copyDate(settledProject.promotionEndsAt),
-        performance: settledProject.performance,
-        result: settledProject.result,
+        performance: copyPerformanceSnapshot(settledProject.performance),
+        charismaSnapshot: settledProject.charismaSnapshot
+            ? cloneComebackCharismaSnapshot(settledProject.charismaSnapshot)
+            : undefined,
+        result: copyComebackResult(settledProject.result),
     };
     const nextHistory = [...settlement.state.projects.comebackHistory, history];
     const currentYearCount = nextHistory.filter(

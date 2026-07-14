@@ -8,6 +8,16 @@ import { genres } from "../game/song";
 import { getGenreAbilityProfile } from "../game/data/genreAbilityProfiles";
 import { ABILITY_LABELS } from "../game/data/abilityConfig";
 import { activities } from "../game/data/activities";
+import { CHARISMA_KEYS } from "../game/types/charisma";
+
+const CHARISMA_LABELS = {
+    sexy: "Sexy",
+    fresh: "Fresh",
+    cute: "Cute",
+    chic: "Chic",
+    elegant: "Elegant",
+    quirky: "Quirky",
+} as const;
 
 interface ComebackStudioProps {
     onBack?: () => void;
@@ -29,6 +39,14 @@ function ComebackStudio({ onBack }: ComebackStudioProps) {
     );
     const availability = canStartComeback(state);
     const selectedGenreProfile = getGenreAbilityProfile(selectedGenre.id);
+    const planningSnapshot = state.projects.activeComeback?.charismaSnapshot;
+    const leadingPlanningCharisma = planningSnapshot
+        ? [...CHARISMA_KEYS]
+            .sort((left, right) =>
+                planningSnapshot.charisma[right] - planningSnapshot.charisma[left]
+            )
+            .slice(0, 2)
+        : [];
 
     function confirmPlan() {
         planComeback({
@@ -130,6 +148,31 @@ function ComebackStudio({ onBack }: ComebackStudioProps) {
             </button>
 
             {lastProjectMessage && <p aria-live="polite">{lastProjectMessage}</p>}
+            {planningSnapshot && (
+                <section>
+                    <h3>已确认企划定位</h3>
+                    <p>企划定位：{planningSnapshot.identityName}</p>
+                    <p>
+                        企划时主要魅力：{leadingPlanningCharisma.map((key) =>
+                            `${CHARISMA_LABELS[key]} ${Math.round(planningSnapshot.charisma[key])}`
+                        ).join(" / ")}
+                    </p>
+                    <p>Concept：{planningSnapshot.conceptName}</p>
+                    <p>Concept Fit：{planningSnapshot.conceptFit}</p>
+                    <p>
+                        定位状态：已于 {planningSnapshot.capturedAt.year}年
+                        {planningSnapshot.capturedAt.month}月
+                        {planningSnapshot.capturedAt.day}日确认
+                    </p>
+                    {(planningSnapshot.identityId
+                        ? planningSnapshot.identityId !== state.idol.identityId
+                        : planningSnapshot.identityName !== state.idol.identity) && (
+                        <p>
+                            你当前的正式定位已经发生变化，但本次作品仍沿用企划确认时的形象方向。
+                        </p>
+                    )}
+                </section>
+            )}
             {lastComebackPlan && (
                 <section>
                     <h3>最近企划评估</h3>

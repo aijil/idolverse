@@ -21,6 +21,7 @@ function ReleaseResult({ concept, genre, result }: ReleaseResultProps) {
     const resolvedResult = result ?? latest?.result;
     const resolvedConcept = concept ?? latest?.concept ?? "未定义";
     const resolvedGenre = genre ?? latest?.genre ?? "未定义";
+    const planningSnapshot = latest?.charismaSnapshot;
 
     if (!resolvedResult) return null;
 
@@ -31,6 +32,15 @@ function ReleaseResult({ concept, genre, result }: ReleaseResultProps) {
             <h2>回归报告</h2>
             <p>Concept：{resolvedConcept}</p>
             <p>Genre：{resolvedGenre}</p>
+            {planningSnapshot && (
+                <section>
+                    <p>企划时Identity：{planningSnapshot.identityName}</p>
+                    <p>企划时Concept：{planningSnapshot.conceptName}</p>
+                    <p>企划时Concept Fit：{planningSnapshot.conceptFit}</p>
+                    <p>Concept Fit来源：企划确认快照</p>
+                    <p>发行后当前Identity：{state.idol.identity}</p>
+                </section>
+            )}
             <h3>{performanceLabels[resolvedResult.chartPerformance]}</h3>
             <p>爆款概率：{resolvedResult.hitProbability}%</p>
 
