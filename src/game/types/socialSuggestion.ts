@@ -5,6 +5,11 @@ export type SocialSuggestionStatus = "pending" | "opened" | "dismissed" | "publi
 export type SuggestedContentType =
     | "training_clip"
     | "vocal_practice"
+    | "rap_practice"
+    | "dance_practice"
+    | "hobby_update"
+    | "beauty_update"
+    | "travel_update"
     | "magazine_preview"
     | "variety_backstage";
 

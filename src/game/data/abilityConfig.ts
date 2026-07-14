@@ -25,10 +25,32 @@ export const DEFAULT_SUPPORT_POTENTIALS = {
 
 export const BEAUTY_CARE_RULES = {
     baseGain: 0.5,
-    maximumPermanentGain: 5,
+    maximumPermanentGain: 10,
     limitFeedback:
-        "日常护理已经将当前外形状态维持在较高水平，进一步明显改变需要更长期的选择。",
+        "日常护理已经达到初始颜值上方10点的永久提升上限，进一步明显改变需要更长期的选择。",
 } as const;
+
+export const ABILITY_PURPOSES: Record<IdolAbility, string> = {
+    visual: "影响作品视觉完成度、Dance Pop与R&B表现，以及部分品牌机会。",
+    vocal: "影响现场稳定度、R&B表现、录音质量和部分职业事件。",
+    rap: "影响Hip-hop说服力，并参与Experimental等曲风的作品质量。",
+    dance: "影响编舞完成度、舞台冲击力和舞蹈类职业机会。",
+    stagePerformance: "影响舞台感染力、直拍传播与公开舞台反馈。",
+    creativity: "影响作品创意、Experimental表现和概念统一性。",
+    conceptExpression: "影响概念驾驭、Experimental表现和品牌适配。",
+};
+
+export function getAbilityPotential(idol: IdolState, ability: IdolAbility): number {
+    switch (ability) {
+        case "visual": return idol.visualPotential;
+        case "vocal": return idol.vocalPotential;
+        case "rap": return idol.rapPotential;
+        case "dance": return idol.dancePotential;
+        case "stagePerformance": return idol.stagePerformancePotential;
+        case "creativity": return idol.creativityPotential;
+        case "conceptExpression": return idol.conceptExpressionPotential;
+    }
+}
 
 export function getConceptExpression(
     idol: Pick<IdolState, "conceptExpression" | "elegantExpression">,

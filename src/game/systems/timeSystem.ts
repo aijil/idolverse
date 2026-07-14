@@ -8,7 +8,11 @@ import {
     resetMonthlyEngagement,
     settleMonthlyEngagement,
 } from "./engagementSystem";
-import { enqueueDecemberCollaboration } from "./careerEventSystem";
+import {
+    enqueueDecemberCollaboration,
+    enqueueSummerFestivalAtMonthBoundary,
+    guaranteeSummerFestivalAtSeasonEnd,
+} from "./careerEventSystem";
 import { checkMonthlyEvent } from "./eventSystem";
 
 const DAYS_PER_MONTH = 30;
@@ -114,7 +118,9 @@ export function processMonthBoundary(
             : resetState.world,
     };
 
-    const seasonalState = enqueueDecemberCollaboration(settledState);
+    const summerState = enqueueSummerFestivalAtMonthBoundary(settledState, random);
+    const guaranteedSummerState = guaranteeSummerFestivalAtSeasonEnd(summerState);
+    const seasonalState = enqueueDecemberCollaboration(guaranteedSummerState);
     const randomEventState = checkMonthlyEvent(seasonalState, random).state;
 
     return {

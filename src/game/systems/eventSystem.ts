@@ -16,6 +16,8 @@ import { calculateIdentityScores } from "./identitySystem";
 
 const MONTHLY_EVENT_CHANCE = 0.3;
 const MAX_RELEASE_EVENTS = 2;
+const BRAND_EVENT_IDS = ["brand_invitation", "long_term_brand_partnership"] as const;
+const BRAND_MUTUAL_EXCLUSION_MONTHS = 3;
 
 export interface EventCheckResult {
     state: GameState;
@@ -94,6 +96,25 @@ function meetsConditions(state: GameState, event: GameEvent): boolean {
     );
 }
 
+function conditionFailures(state: GameState, event: GameEvent): string[] {
+    const failures: string[] = [];
+    const condition = event.condition;
+    const performance = (
+        state.projects.activeComeback?.result ?? state.projects.comebackHistory.at(-1)?.result
+    )?.chartPerformance;
+    if (condition.minReputation !== undefined && state.public.publicReputation < condition.minReputation) failures.push(`公众评价不足${condition.minReputation}`);
+    if (condition.minMediaAttention !== undefined && state.public.mediaAttention < condition.minMediaAttention) failures.push(`媒体关注不足${condition.minMediaAttention}`);
+    if (condition.minStress !== undefined && state.idol.stress < condition.minStress) failures.push(`压力未达到${condition.minStress}`);
+    if (condition.maxStress !== undefined && state.idol.stress > condition.maxStress) failures.push(`压力超过${condition.maxStress}`);
+    if (condition.minFans !== undefined && totalFans(state) < condition.minFans) failures.push(`总粉丝不足${condition.minFans}`);
+    if (condition.minDance !== undefined && state.idol.dance < condition.minDance) failures.push(`舞蹈不足${condition.minDance}`);
+    if (condition.minLuxuryTrend !== undefined && state.world.marketTrend.Luxury < condition.minLuxuryTrend) failures.push(`Luxury趋势不足${condition.minLuxuryTrend}`);
+    if (condition.minCompletedComebacks !== undefined && state.projects.comebackHistory.length < condition.minCompletedComebacks) failures.push(`已完成回归不足${condition.minCompletedComebacks}`);
+    if (condition.minVarietyRecordingsThisMonth !== undefined && state.engagement.varietyRecordingsThisMonth < condition.minVarietyRecordingsThisMonth) failures.push(`本月综艺不足${condition.minVarietyRecordingsThisMonth}`);
+    if (condition.comebackPerformance !== undefined && (!performance || !condition.comebackPerformance.includes(performance))) failures.push("最近回归成绩不符合要求");
+    return failures;
+}
+
 function occurrencesInYear(state: GameState, eventId: string, year: number): number {
     return state.events.history.filter((entry) =>
         entry.eventId === eventId && entry.year === year
@@ -125,6 +146,62 @@ function isOffCooldown(state: GameState, event: GameEvent): boolean {
         monthIndex(latest.year, latest.month);
 
     return elapsedMonths >= event.cooldown;
+}
+
+function brandMutualExclusionAvailable(state: GameState, event: GameEvent): boolean {
+    if (!BRAND_EVENT_IDS.includes(event.id as typeof BRAND_EVENT_IDS[number])) return true;
+    if (state.events.eventQueue.some((pending) =>
+        pending.kind === "random" && BRAND_EVENT_IDS.includes(
+            pending.eventId as typeof BRAND_EVENT_IDS[number],
+        )
+    )) return false;
+    const latest = state.events.history
+        .filter((entry) => BRAND_EVENT_IDS.includes(
+            entry.eventId as typeof BRAND_EVENT_IDS[number],
+        ))
+        .at(-1);
+    if (!latest) return true;
+    return monthIndex(state.time.date.year, state.time.date.month) -
+        monthIndex(latest.year, latest.month) >= BRAND_MUTUAL_EXCLUSION_MONTHS;
+}
+
+export interface EventEligibilityDiagnostic {
+    eventId: string;
+    checkedAt: { year: number; month: number; day: number };
+    eligible: boolean;
+    unmetConditions: string[];
+    blockedByCooldown: boolean;
+    blockedByAnnualLimit: boolean;
+    blockedByBrandWindow: boolean;
+    alreadyQueued: boolean;
+    probability: number;
+}
+
+export function diagnoseEventEligibility(
+    state: GameState,
+    eventId: string,
+): EventEligibilityDiagnostic {
+    const event = events.find((item) => item.id === eventId);
+    if (!event) throw new Error(`事件定义不存在：${eventId}`);
+    const unmetConditions = conditionFailures(state, event);
+    const blockedByCooldown = !isOffCooldown(state, event);
+    const blockedByAnnualLimit = !annualFrequencyAvailable(state, event);
+    const blockedByBrandWindow = !brandMutualExclusionAvailable(state, event);
+    const alreadyQueued = state.events.eventQueue.some(
+        (pending) => pending.kind === "random" && pending.eventId === event.id,
+    );
+    return {
+        eventId,
+        checkedAt: { ...state.time.date },
+        eligible: unmetConditions.length === 0 && !blockedByCooldown &&
+            !blockedByAnnualLimit && !blockedByBrandWindow && !alreadyQueued,
+        unmetConditions,
+        blockedByCooldown,
+        blockedByAnnualLimit,
+        blockedByBrandWindow,
+        alreadyQueued,
+        probability: calculateEventProbability(state, event),
+    };
 }
 
 export function calculateEventProbability(state: GameState, event: GameEvent): number {
@@ -255,6 +332,7 @@ function eligibleEvents(state: GameState, scope: GameEvent["scope"]): GameEvent[
             meetsConditions(state, event) &&
             isOffCooldown(state, event) &&
             annualFrequencyAvailable(state, event) &&
+            brandMutualExclusionAvailable(state, event) &&
             !state.events.eventQueue.some(
                 (pending) => pending.kind === "random" && pending.eventId === event.id,
             ),

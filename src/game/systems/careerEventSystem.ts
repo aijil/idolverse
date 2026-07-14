@@ -19,6 +19,7 @@ const DAYS_PER_MONTH = 30;
 const MONTHS_PER_YEAR = 12;
 const FESTIVAL_EVENT_ID = "summer_festival_invitation";
 const COLLABORATION_EVENT_ID = "year_end_collaboration";
+const SUMMER_MONTHS = [6, 7, 8];
 
 function dateIndex(date: GameDate): number {
     return date.year * MONTHS_PER_YEAR * DAYS_PER_MONTH +
@@ -78,6 +79,135 @@ function hasQueuedCareerEvent(state: GameState, queueId: string): boolean {
     return state.events.eventQueue.some((entry) => entry.queueId === queueId);
 }
 
+export interface CareerEventEligibilityDiagnostic {
+    eventId: string;
+    checkedAt: GameDate;
+    eligible: boolean;
+    unmetConditions: string[];
+    blockedByAnnualLimit: boolean;
+    alreadyQueued: boolean;
+    deferredByPromotion: boolean;
+    probability?: number;
+}
+
+function festivalResolvedInYear(state: GameState, year: number): boolean {
+    return hasCareerResolution(state, "festival", (entry) => entry.year === year);
+}
+
+function canCreateFestivalInstance(state: GameState, year: number): boolean {
+    return !festivalResolvedInYear(state, year) &&
+        !hasQueuedCareerEvent(state, `career:festival:${year}`);
+}
+
+function markFestivalInvitation(
+    state: GameState,
+    historyId: string,
+    received: boolean,
+): GameState {
+    return {
+        ...state,
+        projects: {
+            ...state.projects,
+            comebackHistory: state.projects.comebackHistory.map((item) =>
+                item.id === historyId
+                    ? {
+                        ...item,
+                        festivalInvitationRolled: true,
+                        festivalInvitationReceived: received,
+                    }
+                    : item),
+        },
+    };
+}
+
+function enqueueFestivalInstance(
+    state: GameState,
+    history: ComebackHistoryEntry,
+    year: number,
+    triggeredAt: GameDate = state.time.date,
+): GameState {
+    if (!canCreateFestivalInstance(state, year)) return state;
+    const markedState = markFestivalInvitation(state, history.id, true);
+    return enqueuePendingEvent(markedState, {
+        queueId: `career:festival:${year}`,
+        eventId: FESTIVAL_EVENT_ID,
+        kind: "festival",
+        priority: 2,
+        triggeredAt: { ...triggeredAt },
+        relatedComebackId: history.id,
+        year,
+    });
+}
+
+export function diagnoseSummerFestivalEligibility(
+    state: GameState,
+): CareerEventEligibilityDiagnostic {
+    const year = state.time.date.year;
+    const queueId = `career:festival:${year}`;
+    const latestComeback = state.projects.comebackHistory.at(-1);
+    const unmetConditions: string[] = [];
+    if (!SUMMER_MONTHS.includes(state.time.date.month)) unmetConditions.push("当前不在6月至8月音乐节检查期");
+    if (!state.idol.creationCompleted) unmetConditions.push("角色创建尚未完成");
+    if (!latestComeback) unmetConditions.push("尚无已完成的回归作品可用于音乐节舞台");
+    return {
+        eventId: FESTIVAL_EVENT_ID,
+        checkedAt: { ...state.time.date },
+        eligible: unmetConditions.length === 0 && canCreateFestivalInstance(state, year),
+        unmetConditions,
+        blockedByAnnualLimit: festivalResolvedInYear(state, year),
+        alreadyQueued: hasQueuedCareerEvent(state, queueId),
+        deferredByPromotion: state.projects.activeComeback?.status === "promotion",
+        probability: latestComeback ? Math.min(0.65, calculateFestivalInvitationChance(latestComeback) * 0.65) : undefined,
+    };
+}
+
+export function diagnoseDecemberCollaborationEligibility(
+    state: GameState,
+): CareerEventEligibilityDiagnostic {
+    const year = state.time.date.year;
+    const queueId = `career:collaboration:${year}`;
+    const resolved = hasCareerResolution(state, "collaboration", (entry) => entry.year === year);
+    const unmetConditions: string[] = [];
+    if (state.time.date.month !== 12) unmetConditions.push("当前不是12月年末舞台检查期");
+    if (!state.idol.creationCompleted) unmetConditions.push("角色创建尚未完成");
+    return {
+        eventId: COLLABORATION_EVENT_ID,
+        checkedAt: { ...state.time.date },
+        eligible: unmetConditions.length === 0 && !resolved && !hasQueuedCareerEvent(state, queueId),
+        unmetConditions,
+        blockedByAnnualLimit: resolved,
+        alreadyQueued: hasQueuedCareerEvent(state, queueId),
+        deferredByPromotion: state.events.deferredCollaborationYears.includes(year) ||
+            state.projects.activeComeback?.status === "promotion",
+    };
+}
+
+export function enqueueSummerFestivalAtMonthBoundary(
+    state: GameState,
+    random: () => number = Math.random,
+): GameState {
+    const diagnostic = diagnoseSummerFestivalEligibility(state);
+    if (!diagnostic.eligible || random() >= (diagnostic.probability ?? 0)) return state;
+    const history = state.projects.comebackHistory.at(-1);
+    if (!history) return state;
+    const year = state.time.date.year;
+    return enqueueFestivalInstance(state, history, year);
+}
+
+/** 8月随机检查全部落空后，在进入9月的唯一月界执行年度保底。 */
+export function guaranteeSummerFestivalAtSeasonEnd(state: GameState): GameState {
+    if (state.time.date.month !== 9 || state.time.date.day !== 1 ||
+        !state.idol.creationCompleted) return state;
+    const year = state.time.date.year;
+    const history = state.projects.comebackHistory.at(-1);
+    if (!history || !canCreateFestivalInstance(state, year)) return state;
+    return enqueueFestivalInstance(state, history, year, {
+        year,
+        month: 8,
+        day: 30,
+    });
+}
+
 export function enqueueSummerFestivalForComeback(
     state: GameState,
     history: ComebackHistoryEntry,
@@ -86,11 +216,12 @@ export function enqueueSummerFestivalForComeback(
     const storedHistory = state.projects.comebackHistory.find(
         (item) => item.id === history.id,
     ) ?? history;
-    const queueId = `career:festival:${history.id}`;
+    const invitationYear = storedHistory.promotionEndsAt.year;
+    const queueId = `career:festival:${invitationYear}`;
     const alreadyResolved = hasCareerResolution(
         state,
         "festival",
-        (entry) => entry.relatedComebackId === history.id,
+        (entry) => entry.year === invitationYear,
     );
 
     if (!promotionOverlapsSummer(storedHistory) || storedHistory.festivalInvitationRolled ||
@@ -99,7 +230,12 @@ export function enqueueSummerFestivalForComeback(
         return state;
     }
 
-    const invited = random() < calculateFestivalInvitationChance(storedHistory);
+    const seasonHasEnded = dateIndex(state.time.date) >= dateIndex({
+        year: invitationYear,
+        month: 9,
+        day: 1,
+    });
+    const invited = seasonHasEnded || random() < calculateFestivalInvitationChance(storedHistory);
     const rolledState: GameState = {
         ...state,
         projects: {
@@ -116,16 +252,7 @@ export function enqueueSummerFestivalForComeback(
     };
 
     if (!invited) return rolledState;
-
-    return enqueuePendingEvent(rolledState, {
-        queueId,
-        eventId: FESTIVAL_EVENT_ID,
-        kind: "festival",
-        priority: 2,
-        triggeredAt: { ...state.time.date },
-        relatedComebackId: history.id,
-        year: storedHistory.promotionEndsAt.year,
-    });
+    return enqueueFestivalInstance(rolledState, storedHistory, invitationYear);
 }
 
 export function enqueueDecemberCollaboration(state: GameState): GameState {

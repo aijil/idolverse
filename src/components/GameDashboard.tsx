@@ -14,11 +14,15 @@ import {
 import { getAvailableFunds } from "../game/systems/resourceSystem";
 import ReleaseResult from "./ReleaseResult";
 import {
+    ABILITY_PURPOSES,
     ABILITY_LABELS,
+    BEAUTY_CARE_RULES,
     CORE_ABILITIES,
     SUPPORT_ABILITIES,
     abilityLevel,
+    getAbilityPotential,
 } from "../game/data/abilityConfig";
+import { getAbilityGrowthMultiplier } from "../game/systems/growthSystem";
 import { getIdentityProfile } from "../game/data/identityProfiles";
 import {
     calculateIdentityAnalysis,
@@ -62,6 +66,22 @@ function GameDashboard() {
     const identityAnalysis = calculateIdentityAnalysis(idol);
     const identityCandidate = getIdentityProfile(identityAnalysis.leadingIdentityId);
     const identityCooldown = getIdentityCooldownRemainingDays(state.charisma, time.date);
+    const allAbilities = [...CORE_ABILITIES, ...SUPPORT_ABILITIES];
+    const totalFans = fans.coreFans + fans.casualFans + fans.talentFans + fans.visualFans;
+    const fanGroups = [
+        { label: "核心粉", count: fans.coreFans, satisfaction: fans.coreSatisfaction },
+        { label: "路人粉", count: fans.casualFans, satisfaction: fans.casualSatisfaction },
+        { label: "实力粉", count: fans.talentFans, satisfaction: fans.talentSatisfaction },
+        { label: "视觉粉", count: fans.visualFans, satisfaction: fans.visualSatisfaction },
+    ];
+    const primaryFanGroup = fanGroups.reduce(
+        (leading, group) => group.count > leading.count ? group : leading,
+        fanGroups[0],
+    );
+    const visualCareLimit = Math.min(
+        100,
+        (idol.initialVisual ?? idol.visual) + BEAUTY_CARE_RULES.maximumPermanentGain,
+    );
 
     if (state.events.eventQueue.length > 0) {
         return <EventCenter />;
@@ -151,6 +171,32 @@ function GameDashboard() {
                 </p>
             ))}
 
+            <details>
+                <summary>查看完整角色档案</summary>
+                <p>六维魅力用于人设与Concept匹配；七项能力用于训练、作品质量和职业机会。</p>
+                {allAbilities.map((ability) => {
+                    const value = idol[ability];
+                    const multiplier = getAbilityGrowthMultiplier(value);
+                    const atLimit = ability === "visual"
+                        ? value >= visualCareLimit
+                        : value >= 100;
+                    return (
+                        <article key={ability}>
+                            <strong>{ABILITY_LABELS[ability]}：{value.toFixed(2)}</strong>
+                            <p>潜力：{getAbilityPotential(idol, ability)}</p>
+                            <p>当前成长倍率：{Math.round(multiplier * 100)}%</p>
+                            <p>{atLimit ? "已接近或达到当前可用上限。" : ABILITY_PURPOSES[ability]}</p>
+                            {ability === "visual" && (
+                                <p>
+                                    初始颜值 {idol.initialVisual ?? idol.visual} · 日常美容上限 {visualCareLimit} ·
+                                    剩余 {Math.max(0, visualCareLimit - value).toFixed(2)}
+                                </p>
+                            )}
+                        </article>
+                    );
+                })}
+            </details>
+
             <h4>当前状态</h4>
 
             <label>
@@ -169,9 +215,27 @@ function GameDashboard() {
             </label>
 
             <h3>粉丝</h3>
-            <p>核心粉：{fans.coreFans.toLocaleString()}</p>
-            <p>路人粉：{fans.casualFans.toLocaleString()}</p>
-            <p>粉丝信任：{Math.round(fans.trust)}</p>
+            <p>总粉丝：{totalFans.toLocaleString()}</p>
+            {fanGroups.map((group) => (
+                <p key={group.label}>{group.label}：{group.count.toLocaleString()}</p>
+            ))}
+            <p>核心粉满意度：{Math.round(fans.coreSatisfaction)}</p>
+            <p>核心粉信任度：{Math.round(fans.trust)}</p>
+            <details>
+                <summary>查看粉丝构成与关系</summary>
+                <p>当前主要粉丝构成：{totalFans > 0 ? primaryFanGroup.label : "暂无粉丝"}</p>
+                {fanGroups.map((group) => (
+                    <article key={group.label}>
+                        <strong>{group.label}</strong>
+                        <p>
+                            {group.count.toLocaleString()}人 ·
+                            占比 {totalFans > 0 ? (group.count / totalFans * 100).toFixed(1) : "0.0"}% ·
+                            满意度 {Math.round(group.satisfaction)}
+                        </p>
+                    </article>
+                ))}
+                <p>核心粉信任度：{Math.round(fans.trust)}</p>
+            </details>
 
             <h3>公司资源</h3>
             <p>资金：{Math.round(resources.money).toLocaleString()}</p>
