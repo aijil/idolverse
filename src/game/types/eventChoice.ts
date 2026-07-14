@@ -3,6 +3,7 @@ import type { IdolState } from "./idol";
 import type { PublicState } from "./public";
 import type { ResourceState } from "./resource";
 import type { CharismaKey } from "./charisma";
+import type { CharismaVector } from "./charisma";
 
 type NumericKey<State> = NonNullable<{
     [Key in keyof State]-?: State[Key] extends number ? Key : never;
@@ -28,4 +29,12 @@ export interface EventChoice {
     effects: EventEffects;
     feedback: string;
     impact: string;
+    durationDays?: number;
+    charismaShift?: {
+        changes: Partial<CharismaVector>;
+        allowNetGrowth: boolean;
+        majorChange: boolean;
+        reason: string;
+        strategy?: "weakest_concept_adjustment" | "strongest_alternative_transition";
+    };
 }

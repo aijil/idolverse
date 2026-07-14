@@ -11,6 +11,8 @@ export interface EventCondition {
     minDance?: number;
     minLuxuryTrend?: number;
     comebackPerformance?: ComebackResult["chartPerformance"][];
+    minCompletedComebacks?: number;
+    minVarietyRecordingsThisMonth?: number;
 }
 
 export interface GameEvent {
@@ -18,7 +20,7 @@ export interface GameEvent {
     title: string;
     description: string;
     type: "positive" | "negative" | "neutral";
-    scope: "monthly" | "release";
+    scope: "monthly" | "release" | "career" | "activity";
     condition: EventCondition;
     probability: number;
     cooldown: number;
@@ -31,6 +33,7 @@ export interface GameEvent {
 
 export interface EventHistoryEntry {
     eventId: string;
+    eventInstanceId?: string;
     title: string;
     year: number;
     month: number;
@@ -38,6 +41,11 @@ export interface EventHistoryEntry {
     choiceId?: string;
     choiceText?: string;
     feedback?: string;
+    triggeredAt?: GameDate;
+    resolvedAt?: GameDate;
+    operationId?: string;
+    charismaShiftApplied?: boolean;
+    charismaHistoryEntryId?: string;
 }
 
 export interface PendingEvent {
@@ -47,6 +55,7 @@ export interface PendingEvent {
     priority: number;
     triggeredAt: GameDate;
     relatedComebackId?: string;
+    relatedActivityId?: string;
     year?: number;
 }
 

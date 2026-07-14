@@ -11,6 +11,7 @@ import { updatePublicState } from "./reputationSystem";
 import { normalizeResourceState } from "./resourceSystem";
 import { advanceDays } from "./timeSystem";
 import { createActivitySocialSuggestion } from "./activitySocialSystem";
+import { enqueueVarietyContrastEvent } from "./eventSystem";
 import {
     getPublicActivityRewardFeedback,
     getPublicActivityRewardMultiplier,
@@ -191,9 +192,14 @@ export function executeActivity(
     ].filter((change): change is string => change !== null);
 
     const socialSuggestion = createActivitySocialSuggestion(activity, advancedState);
+    const eventState = enqueueVarietyContrastEvent(
+        socialSuggestion.state,
+        activity.id,
+        random,
+    );
 
     return {
-        state: socialSuggestion.state,
+        state: eventState,
         result: {
             success: true,
             activityId: activity.id,

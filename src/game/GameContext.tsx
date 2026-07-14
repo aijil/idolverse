@@ -235,7 +235,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
     function resolveEventChoice(eventId: string, choiceId: string) {
         const resolution = applyEventChoice(state, eventId, choiceId);
-        setState(resolution.state);
+        const nextState = resolution.durationDays > 0
+            ? advanceDays(resolution.state, resolution.durationDays, Math.random, {
+                applyNaturalRecovery: false,
+            })
+            : resolution.state;
+        setState(nextState);
     }
 
     function acknowledgeEvent(eventId: string) {

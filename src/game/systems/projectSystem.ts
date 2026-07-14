@@ -32,6 +32,7 @@ import {
     createComebackCharismaSnapshot,
     ensureComebackCharismaSnapshot,
 } from "./comebackSnapshotSystem";
+import { enqueueComebackIdentityProposal } from "./eventSystem";
 
 const DAYS_PER_MONTH = 30;
 const MONTHS_PER_YEAR = 12;
@@ -471,7 +472,8 @@ export function executePromotion(
                 comebackHistory: nextHistory,
             },
         };
-    const festivalState = enqueueSummerFestivalForComeback(completedState, history, random);
+    const identityProposalState = enqueueComebackIdentityProposal(completedState);
+    const festivalState = enqueueSummerFestivalForComeback(identityProposalState, history, random);
     const careerEventState = enqueueDeferredCollaborations(festivalState);
 
     return {
