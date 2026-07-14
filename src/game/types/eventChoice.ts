@@ -2,16 +2,21 @@ import type { FanState } from "./fan";
 import type { IdolState } from "./idol";
 import type { PublicState } from "./public";
 import type { ResourceState } from "./resource";
+import type { CharismaKey } from "./charisma";
 
-type NumericKey<State> = {
-    [Key in keyof State]: State[Key] extends number ? Key : never;
-}[keyof State];
+type NumericKey<State> = NonNullable<{
+    [Key in keyof State]-?: State[Key] extends number ? Key : never;
+}[keyof State]>;
 
 type NumericEffects<State> = Partial<Record<NumericKey<State>, number>>;
 type EventResourceState = Omit<ResourceState, "reservedFunds">;
+type EventIdolEffectKey = Exclude<
+    NumericKey<Omit<IdolState, "elegantExpression">>,
+    CharismaKey
+>;
 
 export interface EventEffects {
-    idol?: NumericEffects<IdolState>;
+    idol?: Partial<Record<EventIdolEffectKey, number>>;
     fans?: NumericEffects<FanState>;
     public?: NumericEffects<PublicState>;
     resources?: NumericEffects<EventResourceState>;

@@ -1,5 +1,5 @@
 /* oxlint-disable react/only-export-components -- Provider 与配套 Hook 共同构成游戏状态 API。 */
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import type { ReactNode, SetStateAction } from "react";
 import { initialGameState } from "./state/initialState";
 import type { FanState } from "./types/fan";
@@ -45,6 +45,12 @@ import {
     dismissSocialSuggestion as applyDismissSocialSuggestion,
     openSocialSuggestion as applyOpenSocialSuggestion,
 } from "./systems/activitySocialSystem";
+import type { CharismaShiftRequest, CharismaShiftResult } from "./types/charisma";
+import {
+    applyCharismaShift as runCharismaShift,
+    previewCharismaShift as runCharismaPreview,
+    protectCompletedIdolCharisma,
+} from "./systems/charismaSystem";
 
 interface GameContextType {
     state: GameState;
@@ -79,12 +85,16 @@ interface GameContextType {
     lastActivityResult: ActivityResult | null;
     openSocialSuggestion: () => void;
     dismissSocialSuggestion: () => void;
+    previewCharismaShift: (request: CharismaShiftRequest) => CharismaShiftResult;
+    applyCharismaShift: (request: CharismaShiftRequest) => CharismaShiftResult;
 }
 
 const GameContext = createContext<GameContextType | null>(null);
 
 export function GameProvider({ children }: { children: ReactNode }) {
     const [state, setState] = useState<GameState>(initialGameState);
+    const stateRef = useRef(state);
+    stateRef.current = state;
     const [lastActionResult, setLastActionResult] = useState<ActionResult | null>(null);
     const [lastSocialResult, setLastSocialResult] = useState<SocialResult | null>(null);
     const [lastFanInteractionResult, setLastFanInteractionResult] =
@@ -100,7 +110,18 @@ export function GameProvider({ children }: { children: ReactNode }) {
         useState<string | null>(null);
 
     function updateState(nextState: SetStateAction<GameState>) {
-        setState(nextState);
+        setState((currentState) => {
+            const candidate = typeof nextState === "function"
+                ? nextState(currentState)
+                : nextState;
+
+            if (!currentState.idol.creationCompleted) return candidate;
+            return {
+                ...candidate,
+                idol: protectCompletedIdolCharisma(currentState.idol, candidate.idol),
+                charisma: currentState.charisma,
+            };
+        });
     }
 
     function updateSlice<Key extends keyof GameState>(
@@ -115,8 +136,17 @@ export function GameProvider({ children }: { children: ReactNode }) {
         }));
     }
 
-    const updateIdol = (nextIdol: SetStateAction<IdolState>) =>
-        updateSlice("idol", nextIdol);
+    const updateIdol = (nextIdol: SetStateAction<IdolState>) => {
+        setState((currentState) => {
+            const candidate = typeof nextIdol === "function"
+                ? nextIdol(currentState.idol)
+                : nextIdol;
+            return {
+                ...currentState,
+                idol: protectCompletedIdolCharisma(currentState.idol, candidate),
+            };
+        });
+    };
     const updateFans = (nextFans: SetStateAction<FanState>) =>
         updateSlice("fans", nextFans);
     const updatePublic = (nextPublic: SetStateAction<PublicState>) =>
@@ -242,6 +272,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setState((currentState) => applyDismissSocialSuggestion(currentState));
     }
 
+    function previewCharismaShift(request: CharismaShiftRequest): CharismaShiftResult {
+        return runCharismaPreview(stateRef.current, request);
+    }
+
+    function applyCharismaShift(request: CharismaShiftRequest): CharismaShiftResult {
+        const execution = runCharismaShift(stateRef.current, request);
+        if (execution.result.success && !execution.result.duplicate) {
+            stateRef.current = execution.state;
+            setState(execution.state);
+        }
+        return execution.result;
+    }
+
     return (
         <GameContext.Provider
             value={{
@@ -276,6 +319,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
                 lastActivityResult,
                 openSocialSuggestion,
                 dismissSocialSuggestion,
+                previewCharismaShift,
+                applyCharismaShift,
             }}
         >
             {children}

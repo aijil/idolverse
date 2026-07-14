@@ -7,6 +7,7 @@ import { modifyStat } from "../utils/stat";
 import { updateFanState } from "./fanSystem";
 import { updatePublicState } from "./reputationSystem";
 import { normalizeResourceState } from "./resourceSystem";
+import { isCharismaKey } from "../types/charisma";
 
 const MONTHLY_EVENT_CHANCE = 0.3;
 const MAX_RELEASE_EVENTS = 2;
@@ -138,7 +139,7 @@ function applyNumberChanges<State extends object>(
     return updated;
 }
 
-function applyEffects(state: GameState, effects: EventEffects): GameState {
+export function applyEventEffects(state: GameState, effects: EventEffects): GameState {
     const rawFans = applyNumberChanges(
         state.fans,
         effects.fans,
@@ -153,7 +154,15 @@ function applyEffects(state: GameState, effects: EventEffects): GameState {
 
     return {
         ...state,
-        idol: applyNumberChanges(state.idol, effects.idol, 100),
+        idol: applyNumberChanges(
+            state.idol,
+            effects.idol
+                ? Object.fromEntries(
+                    Object.entries(effects.idol).filter(([key]) => !isCharismaKey(key)),
+                )
+                : undefined,
+            100,
+        ),
         fans: updateFanState(state.fans, rawFans),
         public: updatePublicState(state.public, rawPublic),
         resources: normalizeResourceState(rawResources),
@@ -161,7 +170,7 @@ function applyEffects(state: GameState, effects: EventEffects): GameState {
 }
 
 function completePassiveEvent(state: GameState, event: GameEvent, pending: PendingEvent): GameState {
-    const changedState = applyEffects(state, event.effects);
+    const changedState = applyEventEffects(state, event.effects);
     const historyEntry: EventHistoryEntry = {
         eventId: event.id,
         title: event.title,
@@ -251,7 +260,7 @@ export function resolveEventChoice(
         throw new Error("待处理事件或选项无效");
     }
 
-    const changedState = applyEffects(state, choice.effects);
+    const changedState = applyEventEffects(state, choice.effects);
     const historyEntry: EventHistoryEntry = {
         eventId: event.id,
         title: event.title,

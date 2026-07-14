@@ -8,6 +8,7 @@ import {
     getAvailableFunds,
     normalizeResourceState,
 } from "./resourceSystem";
+import { isCharismaKey } from "../types/charisma";
 
 export interface ActionExecution {
     state: GameState;
@@ -36,6 +37,13 @@ function applyNumberChanges<State extends object>(
     }
 
     return updated;
+}
+
+function withoutCharismaChanges(changes: object | undefined): object | undefined {
+    if (!changes) return undefined;
+    return Object.fromEntries(
+        Object.entries(changes).filter(([key]) => !isCharismaKey(key)),
+    );
 }
 
 function formatChange(label: string, before: number, after: number): string | null {
@@ -147,7 +155,12 @@ export function executeActionWithResult(
             ...state.resources,
             money: Math.max(0, state.resources.money + (action.cost?.money ?? 0)),
         };
-        const nextIdol = applyNumberChanges(idolWithCost, action.effects.idol, 0, 100);
+        const nextIdol = applyNumberChanges(
+            idolWithCost,
+            withoutCharismaChanges(action.effects.idol),
+            0,
+            100,
+        );
         const rawFans = applyNumberChanges(state.fans, action.effects.fans, 0, Number.MAX_SAFE_INTEGER);
         const rawPublic = applyNumberChanges(state.public, action.effects.public, 0, 100);
         const rawResources = applyNumberChanges(
